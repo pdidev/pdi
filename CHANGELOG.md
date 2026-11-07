@@ -41,6 +41,7 @@ and this project adheres to
 * Corrected multiple errors in the documentation, fixing
   [#808](https://github.com/pdidev/pdi/issues/808),
   [#841](https://github.com/pdidev/pdi/issues/841),
+  [#889](https://github.com/pdidev/pdi/issues/889),
   [#915](https://github.com/pdidev/pdi/issues/915), and part of
   [#774](https://github.com/pdidev/pdi/issues/774),
   [#842](https://github.com/pdidev/pdi/issues/842), and
