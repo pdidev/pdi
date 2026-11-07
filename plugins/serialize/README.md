@@ -1,7 +1,7 @@
 # Serialize plugin {#serialize_plugin}
 
-The Serialize plugin serializes shared data: it converts all sparse arrays to dense
-ones, and dereferences all pointers.
+The Serialize plugin serializes shared data: it converts all arrays that are not \ref spectree_dense "dense"
+into dense ones, and dereferences all pointers.
 
 The serialized data is shared as long as the user data is shared.
 
@@ -16,7 +16,7 @@ The serialize configuration is made of only:
 
 |key                    |value                |
 |:----------------------|:--------------------|
-|`logging`              |\ref logging_node|
+|`logging`              |\ref spectree_logging|
 |data name to serialize |serialized data name |
 
 ## Plugin examples {#serialize_plugin_examples}

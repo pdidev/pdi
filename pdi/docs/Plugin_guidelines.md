@@ -138,7 +138,7 @@ Conversely, release a reference as soon as the access is over, so that the appli
 
 **Build the library's description of the data from its %PDI type.**
 The type of a buffer is part of what the application exposes: its sizes, its layout in memory (arrays with a start and a subsize, records, pointers) and its scalar kind.
-Decl'HDF5 derives the HDF5 type and memory layout of each data from it, so that any data with an HDF5 equivalent can be written as is, without the application having to copy it into a dense buffer first.
+Decl'HDF5 derives the HDF5 type and memory layout of each data from it, so that any data with an HDF5 equivalent can be written as is, without the application having to copy it into a \ref spectree_dense "dense" buffer first.
 Support every type the library can represent, and report a clear error, naming the data and its type, for those it cannot.
 
 ### Plugins are composable
