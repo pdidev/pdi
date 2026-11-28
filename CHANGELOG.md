@@ -20,9 +20,6 @@ and this project adheres to
 #### Removed
 
 #### Fixed
-* The source installation guide lists Doxygen, says that the distribution provides
-  pybind11, and states that the `Devel` profile selects the `Debug` build type,
-  as described in [#774](https://github.com/pdidev/pdi/issues/774).
 * The error Python's `pdi.version()` raises for an incompatible version shows
   the expected and provided versions, instead of `%lu` placeholders, fixing
   [#935](https://github.com/pdidev/pdi/issues/935)
@@ -35,7 +32,9 @@ and this project adheres to
 * `find_package(PDI)` now sets `PDI_<component>_FOUND` for each component
   requested, so that a project can tell which optional components it got,
   fixing [#948](https://github.com/pdidev/pdi/issues/948).
-* The User-code plugin reference gives examples with the access rights they need.
+* Corrected multiple errors in the documentation, fixing part of
+  [#774](https://github.com/pdidev/pdi/issues/774) and
+  [#916](https://github.com/pdidev/pdi/issues/916).
 
 #### Security
 
