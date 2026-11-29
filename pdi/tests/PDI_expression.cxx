@@ -24,7 +24,6 @@
  * THE SOFTWARE.
  ******************************************************************************/
 
-#include <iostream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -2087,9 +2086,6 @@ mapping: ##maping
 		std::unordered_set<std::string> expected_dependencies = {"type_size"};
 		std::unordered_set<std::string> deps;
 		result_map.dependencies(deps);
-		for (auto&& elem: deps) {
-			std::cout << elem << std::endl;
-		}
 
 		check_dependencies(expected_dependencies, deps);
 	}
@@ -2100,9 +2096,6 @@ mapping: ##maping
 		std::unordered_set<std::string> expected_dependencies = {"inner_attr", "x", "dim_size"};
 		std::unordered_set<std::string> deps;
 		result_seq.dependencies(deps);
-		for (auto&& elem: deps) {
-			std::cout << elem << std::endl;
-		}
 
 		check_dependencies(expected_dependencies, deps);
 	}

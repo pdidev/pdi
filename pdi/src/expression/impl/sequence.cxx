@@ -167,7 +167,6 @@ size_t Expression::Impl::Sequence::copy_value(Context& ctx, void* buffer, Dataty
 
 void Expression::Impl::Sequence::dependencies(std::unordered_set<std::string>& deps_lst) const
 {
-	// This function depends on the dependencies of Array_datatype that is not implemented yet
 	for (const auto& element: m_value) {
 		element.dependencies(deps_lst);
 	}
