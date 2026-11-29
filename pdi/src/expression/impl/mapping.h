@@ -27,6 +27,7 @@
 #define PDI_EXPRESSION_IMPL_MAPPING_H_
 
 #include <memory>
+#include <unordered_set>
 
 #include "pdi/context.h"
 #include "pdi/datatype.h"

@@ -43,6 +43,7 @@ Jacques Morice - CEA (jacques.morice@cea.fr)
 * fix issue [#582](https://github.com/pdidev/pkgs/issues/582)
 * fix issue [#30](https://github.com/pdidev/test_env/issues/582)
 * fix issue [#739](https://github.com/pdidev/pdi/issues/739)
+* Add compute dependencies for `PDI::Expression`
 
 Yacine Ould Rouis - CNRS (yacine.ould-rouis@inria.fr)
 * Fortran interface fixes
