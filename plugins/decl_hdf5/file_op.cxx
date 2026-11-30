@@ -60,6 +60,7 @@ using PDI::Ref_w;
 using PDI::Spectree_error;
 using PDI::System_error;
 using PDI::to_string;
+using PDI::Value_error;
 using std::function;
 using std::string;
 using std::unique_ptr;
@@ -287,27 +288,6 @@ vector<File_op> File_op::parse(Logger& logger, Context& ctx, PC_tree_t tree)
 	return result;
 }
 
-File_op::File_op(const File_op& other)
-	: m_collision_policy{other.m_collision_policy}
-	, m_file{other.m_file}
-	, m_event{other.m_event}
-	,
-#ifdef H5_HAVE_PARALLEL
-	m_communicator{other.m_communicator}
-#ifdef H5_HAVE_SUBFILING_VFD
-	, m_subfiling{other.m_subfiling}
-#endif
-	,
-#endif
-	m_dset_ops{other.m_dset_ops}
-	, m_attr_ops{other.m_attr_ops}
-	, m_dset_size_ops{other.m_dset_size_ops}
-{
-	for (auto&& dataset: other.m_datasets) {
-		m_datasets.emplace_back(dataset);
-	}
-}
-
 File_op::File_op(Expression&& file, Collision_policy collision_policy)
 	: m_collision_policy{collision_policy}
 	, m_file{std::move(file)}
@@ -374,11 +354,17 @@ void File_op::execute(Logger& logger, Context& ctx)
 			int provided;
 			MPI_Query_thread(&provided);
 			if (provided < MPI_THREAD_MULTIPLE) {
-				if (subfiling().policy().to_string(ctx) == "CONTINUE") {
+				string sf_policy_str = subfiling().policy().to_string(ctx);
+				if (sf_policy_str == "CONTINUE") {
 					subfiling_stripe_count = 0;
-					logger.warn("MPI is not initialized with MPI_THREAD_MULTIPLE. HDF5 subfiling is ignored");
+					logger.warn(
+						"MPI does not support MPI_THREAD_MULTIPLE (3) required for HDF5 subfiling, provided level is {}; ignoring subfiling",
+						provided
+					);
+				} else if (sf_policy_str == "STOP") {
+					throw System_error("MPI does not support MPI_THREAD_MULTIPLE (3) required for HDF5 subfiling, provided level is {}", provided);
 				} else {
-					throw System_error{"HDF5 subfiling requires MPI_THREAD_MULTIPLE (3). The provided level of thread support is {}", provided};
+					throw Value_error("invalid value for subfiling.policy: `{}'", sf_policy_str);
 				}
 			}
 			if (subfiling_stripe_count != 0) {
@@ -391,7 +377,7 @@ void File_op::execute(Logger& logger, Context& ctx)
 					if (stripe_size > 0) {
 						subf_config.shared_cfg.stripe_size = stripe_size;
 					} else if (stripe_size < 0) {
-						throw System_error{"Negative stripe_size is provided. Please set stripe_size > 0."};
+						throw Value_error{"Negative stripe_size is provided. Please set stripe_size > 0."};
 					} else {
 						logger.warn("Using default stripe_size");
 					}
@@ -447,10 +433,15 @@ void File_op::execute(Logger& logger, Context& ctx)
 				if (0 > H5Pset_fapl_subfiling(file_lst, &subf_config)) handle_hdf5_err();
 			}
 #else
-			if (subfiling().policy().to_string(ctx) == "CONTINUE") {
-				logger.warn("Used HDF5 does not support subfiling. HDF5 subfiling is ignored");
-			} else {
-				throw System_error{"Used HDF5 does not support subfiling. Please set subfiling to 0."};
+			{
+				string sf_policy_str = subfiling().policy().to_string(ctx);
+				if (sf_policy_str == "CONTINUE") {
+					logger.warn("Used HDF5 does not support subfiling. HDF5 subfiling is ignored");
+				} else if (sf_policy_str == "STOP") {
+					throw System_error("Used HDF5 does not support subfiling. Please set subfiling to 0.");
+				} else {
+					throw Value_error("invalid value for subfiling.policy: `{}'", sf_policy_str);
+				}
 			}
 #endif
 		}
