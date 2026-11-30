@@ -95,6 +95,16 @@ plugins:
       write:
         values:
           dataset_selection: {start: [$jstart, $istart]}
+    - file: subfiling_n_per_node.h5
+      communicator: $MPI_COMM_WORLD
+      subfiling:
+        count: 4
+        ioc_selection: {N_PER_NODE: 2}
+      datasets:
+        values: {type: array, subtype: int, size: [$njt, $nit]}
+      write:
+        values:
+          dataset_selection: {start: [$jstart, $istart]}
     - file: subfiling_short_form.h5
       communicator: $MPI_COMM_WORLD
       subfiling: 2
@@ -151,7 +161,7 @@ int main(int argc, char* argv[])
 	}
 	PDI_expose("nproc", &size, PDI_OUT);
 
-	// count the nodes as HDF5 does, it uses one IOC per node with ONE_PER_NODE
+	// count the nodes as HDF5 does, for ONE_PER_NODE and N_PER_NODE
 	MPI_Comm node_comm;
 	MPI_Comm_split_type(world, MPI_COMM_TYPE_SHARED, 0, MPI_INFO_NULL, &node_comm);
 	int node_rank;
@@ -226,6 +236,14 @@ int main(int argc, char* argv[])
 	}
 	// the number of IOCs is limited by the number of subfiles
 	if (std::system(("grep -qw \"aggregator_count=" + std::to_string(std::min(nodes, 4)) + "\" subfiling_one_per_node.h5.subfile_*.config").c_str()))
+	{
+		return EXIT_FAILURE;
+	}
+	if (std::system("grep -qw \"subfile_count=4\" subfiling_n_per_node.h5.subfile_*.config")) {
+		return EXIT_FAILURE;
+	}
+	if (std::system(("grep -qw \"aggregator_count=" + std::to_string(std::min(2 * nodes, 4)) + "\" subfiling_n_per_node.h5.subfile_*.config").c_str()
+	    ))
 	{
 		return EXIT_FAILURE;
 	}

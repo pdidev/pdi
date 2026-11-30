@@ -69,10 +69,12 @@ The possible values for the keys are as follow:
       * `CONTINUE`: Fall back to a standard HDF5 output file.
     * `stripe_size` (non-negative integer, default: 0): The amount of data (in bytes) written to one subfile before rotating to the next. If 0, the HDF5 default (typically 32MiB = 32*1024*1024) is used.
     * `ioc_selection` : The strategy for selecting I/O Concentrator (IOC) processes across MPI ranks. Possible choices:
-      * `ONE_PER_NODE`: one IOC per node, or as many per node as the environment variable `H5FD_SUBFILING_IOC_PER_NODE` says when it is set.
+      * `ONE_PER_NODE`: one IOC per node.
+      * {`N_PER_NODE`: `$-exp`}: `$-exp` IOC per node.
       * {`TOTAL`: `$-exp`}: `$-exp` IOC in total.
       * {`EVERY_NTH_RANK`: `$-exp`}: one IOC per every `$-exp` MPI ranks.
-      * When `ioc_selection` is not set, HDF5 uses `ONE_PER_NODE`.
+      * When `ioc_selection` is not set, HDF5 uses as many IOC per node as the environment variable `H5FD_SUBFILING_IOC_PER_NODE` says, one by default.
+    * `ioc_selection` takes precedence over the environment variable `H5FD_SUBFILING_IOC_PER_NODE` for the file where it is set; the variable still applies to the files without `ioc_selection`.
     * The environment variable `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` has no effect: HDF5 only reads it for `TOTAL` and `EVERY_NTH_RANK`, whose `$-exp` replaces it.
   * Yaml example
     * full configuration:
@@ -89,7 +91,7 @@ The possible values for the keys are as follow:
       ```
       This will set `count=2` and all other members use default values.
   * Here are several important notes for using `subfiling` correctly:
-    * A current limitation of HDF5 ([HDFGroup/hdf5#6900](https://github.com/HDFGroup/hdf5/issues/6900)) is that it computes the IOCs of a strategy once per communicator, for the first file that uses that strategy, and reuses them for every later file on that communicator with the same strategy, whatever its `$-exp`, as long as its `count` is at least that number of IOCs. Files with different strategies are not affected.
+    * A current limitation of HDF5 ([HDFGroup/hdf5#6900](https://github.com/HDFGroup/hdf5/issues/6900)) is that it computes the IOCs of a strategy once per communicator, for the first file that uses that strategy, and reuses them for every later file on that communicator with the same strategy, whatever its `$-exp`, as long as its `count` is at least that number of IOCs. Files with different strategies are not affected, nor are files with `ONE_PER_NODE` or `N_PER_NODE`, whatever their number of IOC per node.
     ```yaml
     - file: output1.h5
       communicator: $comm

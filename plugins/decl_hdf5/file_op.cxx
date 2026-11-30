@@ -358,6 +358,7 @@ void File_op::execute(Logger& logger, Context& ctx)
 	Raii_hid file_lst = make_raii_hid(H5Pcreate(H5P_FILE_ACCESS), H5Pclose);
 	bool use_mpio = false;
 	Env_variable sf_ioc_crit_env("H5FD_SUBFILING_IOC_SELECTION_CRITERIA");
+	Env_variable sf_ioc_per_node_env("H5FD_SUBFILING_IOC_PER_NODE");
 #ifdef H5_HAVE_PARALLEL
 	MPI_Comm comm = MPI_COMM_SELF;
 	if (communicator()) {
@@ -406,7 +407,18 @@ void File_op::execute(Logger& logger, Context& ctx)
 					case Subfiling::Ioc_select::ONE_PER_NODE: {
 						subf_config.shared_cfg.ioc_selection = SELECT_IOC_ONE_PER_NODE;
 						sf_ioc_crit_env.set_env(std::nullopt); // unset the env var
+						sf_ioc_per_node_env.set_env("1");
 						logger.debug("HDF5 subfiling ioc_selection set to 'ONE_PER_NODE'.");
+					} break;
+					case Subfiling::Ioc_select::N_PER_NODE: {
+						subf_config.shared_cfg.ioc_selection = SELECT_IOC_ONE_PER_NODE;
+						sf_ioc_crit_env.set_env(std::nullopt); // unset the env var
+						sf_ioc_per_node_env.set_env(std::to_string(ioc_criteria));
+						logger.debug(
+							"HDF5 subfiling ioc_selection set to 'N_PER_NODE'. "
+							"{} IOC per node",
+							ioc_criteria
+						);
 					} break;
 					case Subfiling::Ioc_select::TOTAL: {
 						subf_config.shared_cfg.ioc_selection = SELECT_IOC_TOTAL;
@@ -492,6 +504,7 @@ void File_op::execute(Logger& logger, Context& ctx)
 	}
 	Raii_hid h5_file = make_raii_hid(h5_file_raw, H5Fclose, ("Cannot open `" + filename + "' file").c_str());
 	sf_ioc_crit_env.reset();
+	sf_ioc_per_node_env.reset();
 
 	for (auto&& one_dset_op: dset_writes) {
 		one_dset_op.execute(logger, ctx, h5_file, use_mpio, m_datasets);

@@ -60,10 +60,12 @@ Subfiling::Subfiling(PC_tree_t sf_tree)
 						m_sf_ioc_selection = Ioc_select::EVERY_NTH_RANK;
 					} else if (selection == "TOTAL") {
 						m_sf_ioc_selection = Ioc_select::TOTAL;
+					} else if (selection == "N_PER_NODE") {
+						m_sf_ioc_selection = Ioc_select::N_PER_NODE;
 					} else {
 						throw Spectree_error{
 							value,
-							"Invalid map key in 'subfiling.ioc_selection'. Expected either 'EVERY_NTH_RANK' or 'TOTAL'; got {}",
+							"Invalid map key in 'subfiling.ioc_selection'. Expected either 'EVERY_NTH_RANK', 'TOTAL' or 'N_PER_NODE'; got {}",
 							selection
 						};
 					}
