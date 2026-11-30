@@ -26,7 +26,6 @@
 #ifndef DECL_HDF5_SUBFILING_H_
 #define DECL_HDF5_SUBFILING_H_
 
-#include <cstdlib>
 #include <optional>
 
 #include <paraconf.h>
@@ -36,8 +35,8 @@
 
 namespace decl_hdf5 {
 
-/** A Subfiling represents an HDF5 subfiling configuration on a file: 
- * number of subfiles, 
+/** A Subfiling represents an HDF5 subfiling configuration on a file:
+ * number of subfiles,
  * IOC strategy, etc.
  */
 class Subfiling
@@ -113,7 +112,6 @@ public:
 	const PDI::Expression& ioc_criteria() const { return m_sf_ioc_criteria; }
 };
 
-
 } // namespace decl_hdf5
 
-#endif // DECL_HDF5_SELECTION_H_
+#endif // DECL_HDF5_SUBFILING_H_

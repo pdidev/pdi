@@ -402,8 +402,6 @@ void File_op::execute(Logger& logger, Context& ctx)
 				}
 
 				if (const auto selection = subfiling().ioc_selection()) {
-					int tmp_size = 0;
-					MPI_Comm_size(comm, &tmp_size);
 					switch (*selection) {
 					case Subfiling::Ioc_select::ONE_PER_NODE: {
 						subf_config.shared_cfg.ioc_selection = SELECT_IOC_ONE_PER_NODE;
@@ -412,11 +410,13 @@ void File_op::execute(Logger& logger, Context& ctx)
 					} break;
 					case Subfiling::Ioc_select::TOTAL: {
 						subf_config.shared_cfg.ioc_selection = SELECT_IOC_TOTAL;
-						if (ioc_criteria > tmp_size) {
+						int comm_size;
+						MPI_Comm_size(comm, &comm_size);
+						if (ioc_criteria > comm_size) {
 							logger.warn(
 								"ioc_selection: {{ TOTAL: {0} }}, where {0}>comm.size ({1}), HDF5 will likely clamp that value to comm.size.",
 								ioc_criteria,
-								tmp_size
+								comm_size
 							);
 						}
 						sf_ioc_crit_env.set_env(std::to_string(ioc_criteria));

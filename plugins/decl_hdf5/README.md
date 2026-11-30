@@ -69,10 +69,11 @@ The possible values for the keys are as follow:
       * `CONTINUE`: Fall back to a standard HDF5 output file.
     * `stripe_size` (non-negative integer, default: 0): The amount of data (in bytes) written to one subfile before rotating to the next. If 0, the HDF5 default (typically 32MiB = 32*1024*1024) is used.
     * `ioc_selection` : The strategy for selecting I/O Concentrator (IOC) processes across MPI ranks. Possible choices:
-      * `ONE_PER_NODE` (default): one IOC per node.
+      * `ONE_PER_NODE`: one IOC per node, or as many per node as the environment variable `H5FD_SUBFILING_IOC_PER_NODE` says when it is set.
       * {`TOTAL`: `$-exp`}: `$-exp` IOC in total.
       * {`EVERY_NTH_RANK`: `$-exp`}: one IOC per every `$-exp` MPI ranks.
-    * For the case of `ioc_selection=TOTAL` or `EVERY_NTH_RANK`, an environment variable is used to specify the selection criteria `H5FD_SUBFILING_IOC_SELECTION_CRITERIA`. This variable will take the value defined by `$-exp` and will override its original value.
+      * When `ioc_selection` is not set, HDF5 uses `ONE_PER_NODE`.
+    * The environment variable `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` has no effect: HDF5 only reads it for `TOTAL` and `EVERY_NTH_RANK`, whose `$-exp` replaces it.
   * Yaml example
     * full configuration:
       ```yaml
@@ -88,7 +89,7 @@ The possible values for the keys are as follow:
       ```
       This will set `count=2` and all other members use default values.
   * Here are several important notes for using `subfiling` correctly:
-    * A current limitation of HDF5 is that two I/O operations on the same communicator should have the same "count" (total number of IOC, or number of IOC per rank).
+    * A current limitation of HDF5 ([HDFGroup/hdf5#6900](https://github.com/HDFGroup/hdf5/issues/6900)) is that it computes the IOCs of a strategy once per communicator, for the first file that uses that strategy, and reuses them for every later file on that communicator with the same strategy, whatever its `$-exp`, as long as its `count` is at least that number of IOCs. Files with different strategies are not affected.
     ```yaml
     - file: output1.h5
       communicator: $comm
@@ -98,13 +99,13 @@ The possible values for the keys are as follow:
     - file: output2.h5
       communicator: $comm
       subfiling:
-        ioc_selection: {TOTAL: 2} # OK
+        ioc_selection: ONE_PER_NODE # OK, another strategy
         ...
     - file: output3.h5
       communicator: $comm
       subfiling:
-        ioc_selection: ONE_PER_NODE # will not behave as expected
-        ...    
+        ioc_selection: {TOTAL: 4} # will not behave as expected: uses 2 IOCs, as output1.h5
+        ...
     ```
     * **MPI Threading Requirement**: The simulation must be initialized with `MPI_THREAD_MULTIPLE`. If this is not satisfied, the application will throw a runtime error unless policy is set to `CONTINUE`. In `CONTINUE` mode, the simulation will proceed using standard HDF5 I/O.
     * **Stripe Size Configuration**:  The stripe size can be set in the YAML via `stripe_size` or via the environment variable `H5FD_SUBFILING_STRIPE_SIZE`. The YAML value takes precedence if both are provided.

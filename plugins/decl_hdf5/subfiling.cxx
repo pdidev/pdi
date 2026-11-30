@@ -63,7 +63,7 @@ Subfiling::Subfiling(PC_tree_t sf_tree)
 					} else {
 						throw Spectree_error{
 							value,
-							"Invalid map key in 'subfiling.ioc_selection'. Expecting either 'EVERY_NTH_RANK' or 'TOTAL'; getting {}",
+							"Invalid map key in 'subfiling.ioc_selection'. Expected either 'EVERY_NTH_RANK' or 'TOTAL'; got {}",
 							selection
 						};
 					}
@@ -75,7 +75,7 @@ Subfiling::Subfiling(PC_tree_t sf_tree)
 						throw Spectree_error{value, "Invalid scalar in 'subfiling.ioc_selection'. Expected 'ONE_PER_NODE'; got {}", to_string(value)};
 					}
 				} else {
-					throw Spectree_error{value, "Invalid configuration in 'subfiling.ioc_selection'. Expecting either map or scalar."};
+					throw Spectree_error{value, "Invalid configuration in 'subfiling.ioc_selection'. Expected either a map or a scalar."};
 				}
 			} else {
 				throw Spectree_error{key_tree, "Invalid configuration key in subfiling: `{}'", key};
