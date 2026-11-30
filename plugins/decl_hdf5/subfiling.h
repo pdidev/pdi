@@ -43,8 +43,8 @@ class Subfiling
 {
 public:
 	/// Enumeration of different strategy for selecting I/O Concentrator processes across MPI ranks.
+	/// N comes from the criteria, or from the HDF5 environment variable when there is none.
 	enum class Ioc_select {
-		ONE_PER_NODE, ///< number of IOC == number of node
 		N_PER_NODE, ///< number of IOC == N * number of node
 		EVERY_NTH_RANK, ///< number of IOC == (total number of MPI ranks / N)
 		TOTAL ///< number of IOC == Total
@@ -61,10 +61,10 @@ private:
 	PDI::Expression m_sf_policy = "STOP";
 
 	/// The strategy for selecting I/O Concentrator processes across MPI ranks.
-	std::optional<Ioc_select> m_sf_ioc_selection;
+	Ioc_select m_sf_ioc_selection = Ioc_select::N_PER_NODE;
 
-	/// H5FD_SUBFILING_IOC_SELECTION_CRITERIA
-	PDI::Expression m_sf_ioc_criteria = 1L;
+	/// The N of the strategy, none to take it from the HDF5 environment variable
+	std::optional<PDI::Expression> m_sf_ioc_criteria;
 
 public:
 	/** The default constructor for an empty selection (everything selected)
@@ -104,13 +104,13 @@ public:
 	 *
 	 * \return The IOC strategy of subfiling
 	 */
-	std::optional<Ioc_select> ioc_selection() const { return m_sf_ioc_selection; }
+	Ioc_select ioc_selection() const { return m_sf_ioc_selection; }
 
-	/** Accesses the H5FD_SUBFILING_IOC_SELECTION_CRITERIA of subfiling configuration.
+	/** Accesses the N of the IOC strategy of subfiling configuration.
 	 *
-	 * \return The H5FD_SUBFILING_IOC_SELECTION_CRITERIA of subfiling
+	 * \return The N of the IOC strategy, none to take it from the HDF5 environment variable
 	 */
-	const PDI::Expression& ioc_criteria() const { return m_sf_ioc_criteria; }
+	const std::optional<PDI::Expression>& ioc_criteria() const { return m_sf_ioc_criteria; }
 };
 
 } // namespace decl_hdf5

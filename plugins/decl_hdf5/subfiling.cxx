@@ -71,10 +71,18 @@ Subfiling::Subfiling(PC_tree_t sf_tree)
 					}
 					m_sf_ioc_criteria = PC_get(value, "<0>");
 				} else if (PDI::is_scalar(value)) {
-					if (to_string(value) == "ONE_PER_NODE") {
-						m_sf_ioc_selection = Ioc_select::ONE_PER_NODE;
+					string selection = to_string(value);
+					if (selection == "ONE_PER_NODE") {
+						m_sf_ioc_selection = Ioc_select::N_PER_NODE;
+						m_sf_ioc_criteria = 1L;
+					} else if (selection == "N_PER_NODE") {
+						m_sf_ioc_selection = Ioc_select::N_PER_NODE;
+					} else if (selection == "EVERY_NTH_RANK") {
+						m_sf_ioc_selection = Ioc_select::EVERY_NTH_RANK;
+					} else if (selection == "TOTAL") {
+						m_sf_ioc_selection = Ioc_select::TOTAL;
 					} else {
-						throw Spectree_error{value, "Invalid scalar in 'subfiling.ioc_selection'. Expected 'ONE_PER_NODE'; got {}", to_string(value)};
+						throw Spectree_error{value, "Invalid scalar in 'subfiling.ioc_selection'. Expected either 'ONE_PER_NODE', 'N_PER_NODE', 'EVERY_NTH_RANK' or 'TOTAL'; got {}", selection};
 					}
 				} else {
 					throw Spectree_error{value, "Invalid configuration in 'subfiling.ioc_selection'. Expected either a map or a scalar."};

@@ -73,9 +73,10 @@ The possible values for the keys are as follow:
       * {`N_PER_NODE`: `$-exp`}: `$-exp` IOC per node.
       * {`TOTAL`: `$-exp`}: `$-exp` IOC in total.
       * {`EVERY_NTH_RANK`: `$-exp`}: one IOC per every `$-exp` MPI ranks.
-      * When `ioc_selection` is not set, HDF5 uses as many IOC per node as the environment variable `H5FD_SUBFILING_IOC_PER_NODE` says, one by default.
-    * `ioc_selection` takes precedence over the environment variable `H5FD_SUBFILING_IOC_PER_NODE` for the file where it is set; the variable still applies to the files without `ioc_selection`.
-    * The environment variable `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` has no effect: HDF5 only reads it for `TOTAL` and `EVERY_NTH_RANK`, whose `$-exp` replaces it.
+      * `N_PER_NODE` (default): as many IOC per node as the environment variable `H5FD_SUBFILING_IOC_PER_NODE` says, one when it is not set.
+      * `TOTAL`: as many IOC in total as the environment variable `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` says.
+      * `EVERY_NTH_RANK`: one IOC per every as many MPI ranks as the environment variable `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` says.
+    * With a `$-exp`, `ioc_selection` takes precedence over the environment variables `H5FD_SUBFILING_IOC_PER_NODE` and `H5FD_SUBFILING_IOC_SELECTION_CRITERIA` for the file where it is set.
   * Yaml example
     * full configuration:
       ```yaml
