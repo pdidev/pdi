@@ -26,6 +26,8 @@
 #ifndef DECL_HDF5_SUBFILING_H_
 #define DECL_HDF5_SUBFILING_H_
 
+#include <optional>
+
 #include <paraconf.h>
 
 #include <pdi/pdi_fwd.h>
@@ -33,10 +35,22 @@
 
 namespace decl_hdf5 {
 
-/** This identifies a selection in an (array) Datatype
+/** A Subfiling represents an HDF5 subfiling configuration on a file:
+ * number of subfiles,
+ * IOC strategy, etc.
  */
 class Subfiling
 {
+public:
+	/// Enumeration of different strategy for selecting I/O Concentrator processes across MPI ranks.
+	/// N comes from the criteria, or from the HDF5 environment variable when there is none.
+	enum class Ioc_select {
+		N_PER_NODE, ///< number of IOC == N * number of node
+		EVERY_NTH_RANK, ///< number of IOC == (total number of MPI ranks / N)
+		TOTAL ///< number of IOC == Total
+	};
+
+private:
 	/// The number of subfiles
 	PDI::Expression m_sf_count = 0L;
 
@@ -45,6 +59,12 @@ class Subfiling
 
 	/// The policy for subfiling when problem
 	PDI::Expression m_sf_policy = "STOP";
+
+	/// The strategy for selecting I/O Concentrator processes across MPI ranks.
+	Ioc_select m_sf_ioc_selection = Ioc_select::N_PER_NODE;
+
+	/// The N of the strategy, none to take it from the HDF5 environment variable
+	std::optional<PDI::Expression> m_sf_ioc_criteria;
 
 public:
 	/** The default constructor for an empty selection (everything selected)
@@ -57,7 +77,7 @@ public:
 	 * - count: an expressions, or an integer value
 	 * - stripe_size: an expressions, or an integer value
 	 * - policy: an expression representing either CONTINUE or STOP
-	 *
+	 * - ioc_selection: a string/mapping specifying the IOC strategy
 	 * \param tree the tree representing the subfiling.
 	 */
 	Subfiling(PC_tree_t tree);
@@ -74,14 +94,25 @@ public:
 	 */
 	const PDI::Expression& stripe_size() const { return m_sf_stripe_size; }
 
-	/** Accesses the policy of subfiling configuration if problem
-	 * default.
+	/** Accesses the policy of subfiling configuration if problem.
 	 *
-	 * \return The the policy of subfiling configuration if problem
+	 * \return The policy of subfiling configuration if problem
 	 */
 	const PDI::Expression& policy() const { return m_sf_policy; }
+
+	/** Accesses the ioc_selection of subfiling configuration.
+	 *
+	 * \return The IOC strategy of subfiling
+	 */
+	Ioc_select ioc_selection() const { return m_sf_ioc_selection; }
+
+	/** Accesses the N of the IOC strategy of subfiling configuration.
+	 *
+	 * \return The N of the IOC strategy, none to take it from the HDF5 environment variable
+	 */
+	const std::optional<PDI::Expression>& ioc_criteria() const { return m_sf_ioc_criteria; }
 };
 
 } // namespace decl_hdf5
 
-#endif // DECL_HDF5_SELECTION_H_
+#endif // DECL_HDF5_SUBFILING_H_
