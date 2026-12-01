@@ -2,9 +2,10 @@
 
 These examples pass simulation data to Python through the Damaris `pyscript` support.
 They require Damaris built with Python support (`-DENABLE_PYTHON=ON`), plus the `damaris4py`
-and `dask[distributed]` Python packages for the Dask example.
+and `dask[distributed]` Python packages for the Dask examples (`mpi4py` and `matplotlib` for
+Example 4).
 
-Both use the same simulation code, `3dmesh_py.c`. A global 3D cube of size
+Examples 1 to 3 use the same simulation code, `3dmesh_py.c`. A global 3D cube of size
 `[depth, height, width]` (set by `cube:` at the top of the YAML file) is split along its depth
 between the Damaris client processes. At each iteration, the code exposes `cube_i` (int),
 `cube_f` (float), `last_iter` and `array_sum` (the sum of the whole cube, computed in C) to PDI.
@@ -23,6 +24,13 @@ Usage: 3dmesh_py <config.yml> [-v X] [-r] [-s Y] [-i I]
 
 The cube depth must be divisible by the number of client processes (the total number of MPI
 processes minus the Damaris server cores).
+
+The commands below use `-r`, which gives the same value to all the cells of a rank: released
+Damaris versions give 2D and 3D blocks to Python with wrong NumPy strides (bug in
+`PyAction::ReturnNpNdarrayTyped()`), and `-r` makes the sums independent of which cells are read.
+Once a Damaris version with the fix is released, run without `-r` so that the Python sums check
+every cell: the expected sums are then 130816 for iteration 0 (32640 + 98176 with 2 server cores),
+and 2097152.0 for the time-average of Example 3.
 
 ## Example 1: Python only
 
@@ -145,6 +153,49 @@ Python iteration  1  time-average over 2 iterations, sum := 1573888.0 PASS
 The client is closed on the last iteration, given by `last_iter`, so the script expects
 `frequency: 1`.
 
+## Example 4: matplotlib images of a 2D heat equation
+
+Files: `heat2d_images.c`, `heat2d_images.yml`, `heat2d_images.py`.
+
+This is the Damaris version of step `02_pycall` of the PDI tutorial (`pdidev/tutorial`, branch
+`numpex`), where the PDI `pycall` plugin draws the field with matplotlib on the simulation
+processes. Here the simulation code is the same 2D heat equation, `pycall:` is replaced by
+`damaris:` in the YAML, and the images are drawn by the Damaris server processes while the
+simulation goes on.
+
+Each Damaris server only receives the blocks of its own simulation processes, so the number of
+images depends on what the script does. It is set with the `HEAT2D_IMAGES` environment variable,
+a comma-separated list of forms (default `process,global`, as in the PDI version). With 4
+simulation processes and 2 server processes, per iteration:
+
+| Form | Images | Files |
+|---|---|---|
+| `process` | 4, one per simulation process | `output_r<py>x<px>_iter<it>.png` |
+| `server` | 2, one per server, each showing the part of the domain it holds | `output_server<s>_iter<it>.png` |
+| `global` | 1, the whole domain, assembled with MPI on the servers | `output_global_domain_iter<it>.png` |
+
+```
+mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml
+HEAT2D_IMAGES=process,server,global mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml
+```
+
+The process grid is set by `parallelism:` at the top of `heat2d_images.yml` (2 x 2 by default);
+the number of MPI processes is its product plus the Damaris server cores (`dedicated: core: 2`).
+
+N.B.
+- Damaris runs the script with separate Python globals and locals, so imports and functions must
+  be inside `main()`: names defined at the top level of the file are not visible there. A Python
+  error does not stop the run: look for `Error Running Python Script` in the output.
+- Damaris versions with the NumPy strides bug (`PyAction::ReturnNpNdarrayTyped()`, see the top of
+  this file; all released versions so far) give 2D blocks to Python with wrong strides. `heat2d_images.py` rebuilds correct
+  views with its `c_ordered()` function, so the images are right with any Damaris version (the
+  function changes nothing when the strides are already right).
+- Tests (with `-DBUILD_TESTING=ON`): `heat2d_images.forms` checks the number of images of each
+  form; `heat2d_images.same_as_tutorial` (option `-DDAMARIS_EXAMPLE_TEST_TUTORIAL=ON`) runs the
+  original tutorial step with the PDI pycall plugin and checks that both give the same images,
+  pixel by pixel. See `CMakeLists.txt` for their settings (`DAMARIS_EXAMPLE_PYTHONPATH`,
+  `DAMARIS_EXAMPLE_PYCALL_PLUGIN_DIR`, `DAMARIS_EXAMPLE_TUTORIAL_DIR`).
+
 ## Which example to start from
 
 | Example | Advantages | Costs |
@@ -152,6 +203,7 @@ The client is closed on the last iteration, given by `last_iter`, so the script 
 | 1. Python only | Simplest and fastest: NumPy directly on the Damaris shared memory, nothing else to install or start. | Each server only sees the blocks of its own clients: no global view of the dataset. |
 | 2. Dask, new client each iteration | Global view: one `dask.array` over all the servers and nodes. Iterations are independent, so a failure does not carry over. | Needs a Dask scheduler and a consistent Python environment. Workers start at the first iteration, plus a scheduler round trip on every iteration. |
 | 3. Dask, persistent client | For large data and long runs: no reconnection on every iteration (it matters with a remote scheduler), and results kept distributed on the workers across iterations (time statistics, accumulations, ...). | The script manages the client and the kept data itself, closing them on the last iteration; it must not keep more than the workers' memory can hold. |
+| 4. Images with matplotlib (MPI, no Dask) | A global view without Dask: the servers combine their blocks with `mpi4py`. The number of images per iteration is a setting. | Only `mpi4py` collectives, so every server must run the same steps; the whole domain is gathered on server 0. |
 
 Measured on a laptop (scheduler on the same machine, 4 clients and 2 server cores, 16×8×16
 cube), Python script time on server 0:
