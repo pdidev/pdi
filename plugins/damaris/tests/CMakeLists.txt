@@ -159,6 +159,23 @@ if(DAMARIS_HAVE_PYTHON)
 	target_link_libraries(test_read_pyscript PDI::PDI_C GTest::gmock GTest::gmock_main GTest::gtest)
 	gtest_discover_tests(test_read_pyscript PROPERTIES TIMEOUT 60)
 
+	# 2D and 3D datasets checked cell by cell (PyScriptND.*)
+	add_executable(test_write_pyscript_nd test_write_pyscript_nd.c)
+	target_link_libraries(test_write_pyscript_nd PDI::PDI_C MPI::MPI_C)
+	foreach(PYSCRIPT_TEST_FILE test_pyscript_nd.py test_damaris_pyscript_nd.yml)
+		configure_file(${PYSCRIPT_TEST_FILE} ${PYSCRIPT_TEST_FILE} COPYONLY)
+	endforeach()
+	add_executable(test_read_pyscript_nd test_read_pyscript_nd.cxx)
+	target_compile_features(test_read_pyscript_nd PUBLIC cxx_std_20)
+	# Damaris gives 2D/3D blocks to Python with wrong NumPy strides (PyAction::ReturnNpNdarrayTyped()).
+	# Set to ON once Damaris is fixed: PyScriptND.NumpyStrides then checks the strides are right.
+	option(DAMARIS_PLUGIN_NUMPY_STRIDES_FIXED "Damaris builds NumPy arrays with correct strides" OFF)
+	if(DAMARIS_PLUGIN_NUMPY_STRIDES_FIXED)
+		target_compile_definitions(test_read_pyscript_nd PRIVATE DAMARIS_NUMPY_STRIDES_FIXED)
+	endif()
+	target_link_libraries(test_read_pyscript_nd PDI::PDI_C GTest::gmock GTest::gmock_main GTest::gtest)
+	gtest_discover_tests(test_read_pyscript_nd PROPERTIES TIMEOUT 60)
+
 	# Python + Dask distributed: needs a Dask scheduler executable, and the Python run by the
 	# Damaris servers must import `dask.distributed' and `damaris4py' (Damaris Python module).
 	option(DAMARIS_PLUGIN_TEST_DASK "Test the Damaris pyscript with Dask distributed" OFF)
