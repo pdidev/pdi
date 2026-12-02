@@ -179,6 +179,35 @@ mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml
 HEAT2D_IMAGES=process,server,global mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml
 ```
 
+Examples with 4 simulation processes, 2 Damaris servers (`-np 6`) and the 11 iterations of
+`heat2d_images.yml`:
+
+| Command | Images per iteration | Total (11 iterations) |
+|---|---|---|
+| `HEAT2D_IMAGES=global mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 1 (whole domain) | 11 |
+| `HEAT2D_IMAGES=server mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 2 (one per server) | 22 |
+| `HEAT2D_IMAGES=process mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 4 (one per simulation process) | 44 |
+| `HEAT2D_IMAGES=server,global mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 2 + 1 = 3 | 33 |
+| `mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` (default `process,global`) | 4 + 1 = 5 | 55 |
+| `HEAT2D_IMAGES=process,server mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 4 + 2 = 6 | 66 |
+| `HEAT2D_IMAGES=process,server,global mpirun --oversubscribe -np 6 ./heat2d_images heat2d_images.yml` | 4 + 2 + 1 = 7 | 77 |
+
+The order of the forms in the list does not matter. In general, `process` gives one image per
+simulation process, `server` one per Damaris server (`dedicated: core:` in the YAML), and `global`
+always 1. To count the images of a run (remove the PNG files between two runs, or the counts add
+up):
+```
+ls output_global_domain_iter*.png | wc -l    # global
+ls output_server*_iter*.png | wc -l          # server
+ls output_r*x*_iter*.png | wc -l             # process
+```
+
+When running by hand from the build directory (`<build>/example/python`):
+- set `PDI_PLUGIN_PATH=<build>`, so that PDI loads this Damaris plugin and not another installed
+  one;
+- set `PYTHONPATH` so that the Python of the Damaris servers finds `damaris4py`, `mpi4py` and
+  `matplotlib`.
+
 The process grid is set by `parallelism:` at the top of `heat2d_images.yml` (2 x 2 by default);
 the number of MPI processes is its product plus the Damaris server cores (`dedicated: core: 2`).
 
