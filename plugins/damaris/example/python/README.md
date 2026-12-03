@@ -247,3 +247,61 @@ Iteration 0 is mostly the start of the Dask workers. The gain from reusing the c
 here because the scheduler is local and the data tiny; it grows with a remote scheduler and many
 iterations. The time-average costs one more distributed computation per iteration, but its result
 stays on the workers, which is the point for data too large to gather.
+
+## Writing your own Python script
+
+A Python script is attached to Damaris in the YAML, under the `damaris:` plugin configuration
+(see `3dmesh_py.yml`): a `pyscript:` entry gives its `name`, `file` and `frequency`, and each
+dataset the script needs refers to it with `script: <name>`. What a script author needs to know:
+
+- **Damaris runs the whole file** on each Damaris server (dedicated core or node), from top to
+  bottom, at every iteration matching the `frequency` of the `pyscript`.
+  No `main()` function and no `if __name__ == '__main__':` guard are required.
+- **`DamarisData` is provided by Damaris.** It is a dictionary already defined when the script
+  starts; do not define or import it. Its entries are:
+  - `DamarisData['iteration_data']`: the data of the current iteration: `'iteration'` (the
+    iteration number) and one entry per dataset, whose `'numpy_data'` dictionary holds one
+    NumPy array per block, keyed `P<client rank>_B<block number>`. A block is the part of the
+    dataset written by one simulation process (its subdomain), ghost cells included.
+  - `DamarisData['damaris_env']`: the run layout (`servers_per_node`, `clients_per_node`,
+    `number_of_nodes`, `simulation_name`, ...).
+  - `DamarisData['dask_env']`: the Dask settings taken from the `pyscript` entry
+    (`dask_scheduler_file`, from its `scheduler_file`, ...).
+
+  The `damaris4py` helpers read these dictionaries for you: `return_iteration()`,
+  `return_numpy_array()`, `return_dask_array()` in `damaris4py.dask.damaris_dask`.
+- **Each server only sees the blocks of its own clients.** To work on the whole domain, gather
+  the blocks with Dask (`return_dask_array()`, see `3dmesh_dask.py`) or with MPI over the server
+  communicator (`damaris4py.server.getservercomm()`, see `heat2d_images.py`).
+- **Damaris runs the script with separate global and local dictionaries**, and top-level names
+  go into the local one. Code at the top level sees them, but functions do not: an `import` or a
+  helper function defined at the top of the file is not visible inside `main()`
+  (`NameError`). Put imports and helpers inside the function that uses them, as the examples
+  do.
+- **Top-level variables are kept from one iteration to the next**, because Damaris reuses the
+  same dictionaries. Use this to keep state, e.g. `try: state` / `except NameError: state = {}`
+  at the top of the script, and pass it to your functions as an argument (e.g.
+  `main(DamarisData, state)`, see `3dmesh_dask_client.py`). Do not test `globals()`, for the
+  reason above.
+- **A Python error does not stop the run**: Damaris logs `Error Running Python Script` and the
+  simulation goes on. Check the output.
+- **NumPy strides:** released Damaris versions give blocks of 2 dimensions or more with wrong
+  NumPy strides (see the note at the top of this file). `heat2d_images.py` shows a workaround,
+  `c_ordered()`.
+
+A minimal script:
+
+```python
+from damaris4py.dask import damaris_dask
+
+it   = damaris_dask.return_iteration(DamarisData)
+cube = DamarisData['iteration_data']['cube_i']['numpy_data']
+
+for key, block in cube.items():          # key = 'P<client>_B<block>'
+    print(f'iteration {it}, {key}: sum = {block.sum()}')
+```
+
+The examples wrap their code in a `main(DamarisData)` function called under
+`if __name__ == '__main__':`. This is only a matter of style: the condition is always true when
+Damaris runs the script, and it lets the file be imported (e.g. to test `main()`) without
+calling `main()`. If you define a `main()` function, remember to call it.

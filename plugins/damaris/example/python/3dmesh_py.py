@@ -162,5 +162,15 @@ def main(DD):
         pass
 
 
+# How Damaris runs this script (see "Writing your own Python script" in README.md):
+# - Damaris runs this whole file on each Damaris server (dedicated core or node),
+#   at every iteration that matches the pyscript frequency (YAML `pyscript:` entry).
+# - DamarisData is not defined or imported here: Damaris puts it into the
+#   script's namespace before each run. It holds 'iteration_data',
+#   'damaris_env' and 'dask_env'.
+# - Damaris runs the file in Python's __main__ namespace, so this test is
+#   always true under Damaris. It is kept as standard Python practice: the file
+#   can still be imported (e.g. to test main() with a hand-made dictionary)
+#   without calling main().
 if __name__ == '__main__':
     main(DamarisData)
