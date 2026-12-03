@@ -1,0 +1,59 @@
+# 2 Damaris clients + 1 Damaris server core (mpirun -np 3), see test_write_pyscript_nd.c
+pdi:
+  metadata:
+    iter:      int
+    psize:     int
+    prank:     int
+    mpi_comm:  MPI_Comm
+    is_client: int
+  data:
+    field2d: { size: [4, 6], type: array, subtype: int }
+    field3d: { size: [2, 3, 5], type: array, subtype: double }
+  plugins:
+    mpi:
+    damaris:
+      architecture:
+        sim_name: pyscript_nd_test
+        domains: 1
+        dedicated:
+          core: 1
+          node: 0
+      client_comm_get: mpi_comm
+      get_is_client: is_client
+      datasets:
+        - dataset:
+            name: field2d
+            layout: layout2d
+            script: TestPyScriptND
+        - dataset:
+            name: field3d
+            layout: layout3d
+            script: TestPyScriptND
+      layouts:
+        - layout:
+            name: layout2d
+            type: int
+            dimensions: [ '4', '6' ]
+            global: [ '4*$psize', '6' ]
+            depends_on: [psize]
+        - layout:
+            name: layout3d
+            type: double
+            dimensions: [ '2', '3', '5' ]
+            global: [ '2*$psize', '3', '5' ]
+            depends_on: [psize]
+      pyscript:
+        name: TestPyScriptND
+        file: ../test_pyscript_nd.py   # relative to the test working directory
+        language: python
+        frequency: 1
+      write:
+        field2d:
+          position: [ '4*$prank', 0 ]
+        field3d:
+          position: [ '2*$prank', 0, 0 ]
+      log:
+        file_name: pyscript_nd_test
+        rotation_size: 5
+        log_level: info
+        flush: true

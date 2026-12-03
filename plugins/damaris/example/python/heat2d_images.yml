@@ -1,0 +1,71 @@
+# 2D heat equation (heat2d_images.c): the field goes through the Damaris plugin to the Damaris
+# server processes, which run heat2d_images.py at every iteration to draw images with matplotlib.
+#
+#   mpirun -np 6 ./heat2d_images heat2d_images.yml   (4 simulation + 2 server processes)
+#   HEAT2D_IMAGES=process,server,global mpirun ...   choose the images (see heat2d_images.py)
+#
+# Compared with the PDI pycall version (config_mpi_final.yml), the `pycall:' section is replaced
+# by `damaris:'. The simulation parameters below are unchanged.
+
+# the alpha parameter
+alpha: 0.125
+# global data-size (excluding the ghost layers for boundary conditions)
+global_size: { height: 60, width: 40 }
+# degree of parallelism (number of blocks in each dimension) = number of simulation processes
+parallelism: { height: 2, width: 2 }
+
+pdi:
+  metadata:
+    local_size: { type: array, subtype: int, size: 2 }   # local size, ghosts included
+    psize:      { type: array, subtype: int, size: 2 }   # process grid
+    pcoord:     { type: array, subtype: int, size: 2 }   # coordinates in the process grid
+    mpi_comm:   MPI_Comm
+    is_client:  int
+  data:
+    iteration: int
+    temp: { type: array, subtype: double, size: [ '$local_size[0]', '$local_size[1]' ] }
+
+  plugins:
+    mpi:
+    damaris:
+      architecture:
+        sim_name: heat2d_images
+        domains: 1
+        dedicated:
+          core: 2   # two Damaris server cores per node run the Python script
+          node: 0
+      client_comm_get: mpi_comm   # returns the Damaris client communicator
+      get_is_client: is_client    # 1 on client ranks, 0 on Damaris server ranks
+      # `temp' is sent to Damaris, and passed to the Python script named in `script:'
+      datasets:
+        - dataset:
+            name: temp
+            layout: temp_layout
+            script: Heat2dImages  # makes the dataset available to the pyscript below
+      # Shape of `temp' for Damaris: the local block (ghosts included) and the global domain
+      # (ghosts excluded). Damaris evaluates them once `local_size' and `psize' are exposed.
+      layouts:
+        - layout:
+            name: temp_layout
+            type: double
+            dimensions: [ '$local_size[0]', '$local_size[1]' ]
+            global: [ '$psize[0]*($local_size[0]-2)', '$psize[1]*($local_size[1]-2)' ]
+            ghosts: '1:1,1:1'
+            depends_on: [local_size, psize]
+      # The Python script run by every Damaris server process on the datasets that name it
+      pyscript:
+        name: Heat2dImages
+        file: heat2d_images.py
+        language: python
+        frequency: 1              # run the script every iteration
+      # Written to Damaris at each PDI_multi_expose("loop", ...); once every entry is written,
+      # the plugin ends the Damaris iteration and the servers run the script.
+      write:
+        temp:
+          # global position of the block's interior
+          position: [ '$pcoord[0]*($local_size[0]-2)', '$pcoord[1]*($local_size[1]-2)' ]
+      log:
+        file_name: heat2d_images
+        rotation_size: 5
+        log_level: info
+        flush: true
