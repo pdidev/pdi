@@ -136,7 +136,6 @@ void validate_dataspaces(PC_tree_t selectree, hid_t h5_mem_space, hid_t h5_file_
 
 namespace decl_hdf5 {
 
-// Dataset_op::Dataset_op(Direction dir, std::string name, PDI::Expression default_when, Collision_policy file_collision_policy)
 Dataset_op::Dataset_op(
 	Direction dir,
 	std::string name,
@@ -152,8 +151,6 @@ Dataset_op::Dataset_op(
 	, m_mpio{file_mpio}
 {}
 
-// Dataset_op::Dataset_op(Direction dir, string name, Expression default_when, PC_tree_t tree, Collision_policy file_collision_policy)
-// 	: Dataset_op{dir, name, default_when, file_collision_policy}
 Dataset_op::Dataset_op(
 	Direction dir,
 	string name,
@@ -189,14 +186,6 @@ Dataset_op::Dataset_op(
 				m_fletcher = value;
 			} else if (key == "attributes") {
 				// pass
-				// } else if (key == "mpio") {
-				// 	if (to_string(value) == "INDEPENDENT") {
-				// 		m_mpio = H5FD_MPIO_INDEPENDENT;
-				// 	} else if (to_string(value) == "COLLECTIVE") {
-				// 		m_mpio = H5FD_MPIO_COLLECTIVE;
-				// 	} else {
-				// 		throw Spectree_error{key_tree, "Not valid mpio value: `{}'. Expecting INDEPENDENT or COLLECTIVE.", to_string(value)};
-				// 	}
 			} else if (key == "mpio") {
 #ifdef H5_HAVE_PARALLEL
 				if (to_string(value) == "INDEPENDENT") {
