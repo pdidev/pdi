@@ -1,3 +1,7 @@
+/*
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 Kitware SAS
+# SPDX-License-Identifier: Apache 2.0
+*/
 #include "grid.h"
 
 #include <mpi.h>

@@ -1,3 +1,7 @@
+/*
+# SPDX-FileCopyrightText: Copyright (c) 2026 Commissariat a l'energie atomique et aux energies alternatives (CEA)
+# SPDX-License-Identifier: Apache 2.0
+*/
 #ifndef catalyst_plugin_structured_ghost_H
 #define catalyst_plugin_structured_ghost_H
 

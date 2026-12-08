@@ -3,7 +3,7 @@ alpha: 0.125
 # global data-size (excluding the number of ghost layers for boundary conditions)
 global_size: { height: 60, width: 40 }
 # degree of parallelism (number of blocks in each dimension)
-parallelism: { height: 2, width: 2 }
+parallelism: { height: 1, width: 1 }
 
 pdi:
   metadata:
@@ -33,7 +33,7 @@ pdi:
           time: '$time'
         channels:
           grid:
-            type: "mesh" # the channel used is the Conduit Blueprint mesh
+            type: "mesh" # specified the chanel as a Conduit Mesh Blueprint
             data:
               coordsets:
                 my_coords:  # coordinates of the vertices of the mesh

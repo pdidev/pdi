@@ -1,3 +1,8 @@
+/*
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 Kitware SAS
+# SPDX-FileCopyrightText: Copyright (c) 2025 Commissariat a l'energie atomique et aux energies alternatives (CEA)
+# SPDX-License-Identifier: Apache 2.0
+*/
 #include "pdi_adaptor.h"
 
 #include "attributes.h"

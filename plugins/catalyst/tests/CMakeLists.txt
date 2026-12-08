@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Commissariat a l'energie atomique et aux energies alternatives (CEA)
+# SPDX-License-Identifier: Apache 2.0
+
 cmake_minimum_required(VERSION 3.22...4.2)
 
 # Add the plugin path to PDI_PLUGIN_PATH

@@ -1,3 +1,7 @@
+/*
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 Kitware SAS
+# SPDX-License-Identifier: Apache 2.0
+*/
 #ifndef ATTRIBUTES_H
 #define ATTRIBUTES_H
 

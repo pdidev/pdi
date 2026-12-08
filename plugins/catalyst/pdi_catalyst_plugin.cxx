@@ -252,6 +252,7 @@ void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm
 		// node["catalyst/scripts/[name_of_the_script]/args"] = string
 	}
 
+
 #ifdef CATALYST_IS_PARALLEL
 	if (implementation_name == "paraview") {
 		// define the communicator if it exists
