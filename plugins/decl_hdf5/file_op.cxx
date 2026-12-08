@@ -304,7 +304,6 @@ File_op::File_op(const File_op& other)
 	: m_collision_policy{other.m_collision_policy}
 	, m_file{other.m_file}
 	, m_event{other.m_event}
-	,
 	, m_mpio{other.m_mpio}
 	,
 #ifdef H5_HAVE_PARALLEL
@@ -517,10 +516,10 @@ void File_op::execute(Logger& logger, Context& ctx)
 	sf_ioc_per_node_env.reset();
 
 	for (auto&& one_dset_op: dset_writes) {
-		one_dset_op.execute(ctx, h5_file, use_mpio, m_datasets);
+		one_dset_op.execute(logger, ctx, h5_file, use_mpio, m_datasets);
 	}
 	for (auto&& one_dset_op: dset_reads) {
-		one_dset_op.execute(ctx, h5_file, use_mpio, m_datasets);
+		one_dset_op.execute(logger, ctx, h5_file, use_mpio, m_datasets);
 	}
 	for (auto&& one_attr_op: attr_writes) {
 		one_attr_op.execute(logger, ctx, h5_file);

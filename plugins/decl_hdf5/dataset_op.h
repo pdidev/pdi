@@ -202,7 +202,7 @@ public:
 	 * \param default_mpio default MPI-I/O transfer mode inherited from the file level, used if not overridden by this dataset operation
 	 * \param dsets the vector of the explicitly typed datasets defined in Yaml file.
 	 */
-	void execute(PDI::Context& ctx, hid_t h5_file, bool use_mpio, const std::vector<Dataset_explicit_type>& dsets);
+	void execute(PDI::Logger& logger, PDI::Context& ctx, hid_t h5_file, bool use_mpio, const std::vector<Dataset_explicit_type>& dsets);
 
 private:
 	void do_read(PDI::Logger& logger, PDI::Context& ctx, hid_t h5_file, hid_t read_lst);
