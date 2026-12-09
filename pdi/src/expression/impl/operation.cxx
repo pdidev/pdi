@@ -28,6 +28,7 @@
 
 #include <memory>
 #include <type_traits>
+#include <unordered_set>
 
 #include "pdi/array_datatype.h"
 #include "pdi/context.h"
@@ -487,6 +488,14 @@ Expression::Impl::Operation::Operator Expression::Impl::Operation::parse_operato
 
 	*val_str = c_op;
 	return op;
+}
+
+void Expression::Impl::Operation::dependencies(std::unordered_set<std::string>& deps_lst) const
+{
+	m_first_operand.dependencies(deps_lst);
+	for (auto&& op: m_operands) {
+		op.second.dependencies(deps_lst);
+	}
 }
 
 } // namespace PDI
