@@ -153,6 +153,7 @@ void catalyst_plugin::process_event(const std::string& event_name)
 
 void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm)
 {
+	// Refactoring (???): catalyst check implementation with a function for each backend supported: stub, paraview
 	conduit_cpp::Node node;
 
 	std::string implementation_name; // Remark: implementation_name.empty() correspond to stub implementation
@@ -218,7 +219,7 @@ void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm
 	}
 
 	if ((implementation_name.empty() || implementation_name == "stub") && env_data_dump == nullptr) {
-		logger().warn("Try to execute catalyst with stub backend but the environnement variable CATALYST_DATA_DUMP_DIRECTORY is defined.");
+		logger().warn("Try to execute catalyst with stub backend but the environnement variable CATALYST_DATA_DUMP_DIRECTORY is not defined.");
 		logger().warn("No stub output will be generated.");
 	}
 
@@ -228,6 +229,7 @@ void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm
 		throw PDI::Spectree_error(m_spec_tree, "No python script is defined for catalyst plugin.");
 	}
 
+	// An object to define the script?
 	int script_number = 0;
 	PC_len(scripts_spec, &script_number);
 	if (script_number == 0) {
@@ -239,19 +241,54 @@ void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm
 		logger().debug("The number of python script is `{}'", script_number);
 		// Remark: the name of the script(s) mustn't depend on $expression.
 		auto scripts_node = node["catalyst/scripts"];
+
+		// Remark: script can be defined as
+		//
+		// script is defined :
+		//   - as a string
+		//      scripts:
+		//        name_of_script1: filename1
+		//        name_of_script2: filename2
+		//    i.e.
+		//       create node["catalyst/scripts/[name_of_the_script]"] = filename)
+		//
+		//   - as an object
+		//      scripts:
+		//        name_of_script1:
+		//          filename1
+		//          args
+		//        name_of_script2:
+		//          filename2
+		//          args2
+		//     i.e
+		//        create node["catalyst/scripts/[name_of_the_script]/filename"] = string
+		//        create node["catalyst/scripts/[name_of_the_script]/args"].append = string
+		//
+
 		for (int index = 0; index < script_number; ++index) {
 			auto key = PC_get(scripts_spec, "{%d}", index);
 			auto value = PC_get(scripts_spec, "<%d>", index);
-			scripts_node[PDI::to_string(key)] = PDI::to_string(value);
+			if (PDI::is_scalar(value)) {
+				scripts_node[PDI::to_string(key)] = PDI::to_string(value);
+			} else if (PDI::is_map(value)) {
+				throw PDI::Spectree_error(scripts_spec, "The script is not defined in the correct way see README.md of catalyst plugin.");
+				// TODO: uncomment these lines when a test is provided
+				// PDI::each(value, [&](PC_tree_t key_tree, PC_tree_t value_script) {
+				// 	std::string key_str = PDI::to_string(key_tree);
+				// 	if (key_str == "filename")	 {
+				// 		scripts_node[PDI::to_string(key)+"/"+key_str] =  PDI::to_string(value_script);
+				// 	} else if (key_str == "args") {
+				// 		scripts_node[PDI::to_string(key)+"/"+key_str].append().set_string(PDI::to_string(value_script));
+				// 	} else {
+				// 		throw PDI::Spectree_error{key_tree, "Invalid configuration key in description of an object script: `{}'", key_str};
+				// 	}
+				// });
+			}
+			else {
+				throw PDI::Spectree_error(scripts_spec, "The script is not defined in the correct way see README.md of catalyst plugin.");
+			}
 		}
-		// Remark: Each script is defined as a string (i.e. node["catalyst/scripts/[name_of_the_script]"] = filename)
-		//
-		// We don't consider yet the object script supported by the latest version of paraview.
-		// In others word, the following node is not supported:
-		// node["catalyst/scripts/[name_of_the_script]/filename"] = string
-		// node["catalyst/scripts/[name_of_the_script]/args"] = string
 	}
-
 
 #ifdef CATALYST_IS_PARALLEL
 	if (implementation_name == "paraview") {
@@ -285,10 +322,21 @@ void catalyst_plugin::run_catalyst_initialize(std::optional<PDI::Ref_r> ref_comm
 		throw PDI::Impl_error("The implemented name is not recognized:`{}'.", implementation_name);
 	}
 #endif
-	// The following node is supported in the latest version of Paraview.
-	// These nodes are not defined yet because we need some investigations.
+	// TODO: The following node is supported in the latest version of Paraview.
+	// These nodes are not defined yet because we need to invetigate a use case or a test
 	// node["catalyst/pipelines"]
 	// node["catalyst/python_path"]
+
+	// Error message for entry that is not supported
+	if (!PC_status(PC_get(this->m_spec_tree, ".pipelines"))) {
+		throw PDI::Impl_error("The key pipelines is not supported yet.");
+	}
+	if (!PC_status(PC_get(this->m_spec_tree, ".python_path"))) {
+		throw PDI::Impl_error("The key python_path is not yet supported yet.");
+	}
+	if (!PC_status(PC_get(this->m_spec_tree, ".catalyst_load"))) {
+		throw PDI::Impl_error("The implementation for paraview catalyst is defined in the key implemenation (see the README.md of this plugin).");
+	}
 
 	if (m_proc_in_communicator) {
 		logger().debug("catalyst_initialize call...");
