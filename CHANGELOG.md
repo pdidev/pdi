@@ -37,6 +37,9 @@ and this project adheres to
 * Corrected multiple errors in the documentation, fixing part of
   [#774](https://github.com/pdidev/pdi/issues/774) and
   [#916](https://github.com/pdidev/pdi/issues/916).
+* Decl'HDF5 now correctly stops with an error when a file asks for `subfiling`
+  and HDF5 lacks the subfiling driver, unless its `policy` is `CONTINUE`,
+  fixing [#890](https://github.com/pdidev/pdi/issues/890).
 
 #### Security
 

@@ -127,6 +127,9 @@ plugins:
 
 int main(int argc, char* argv[])
 {
+#ifndef H5_HAVE_SUBFILING_VFD
+	return 77; // skipped: this HDF5 has no subfiling driver
+#endif
 	const int icst = -1; /// constants values in the ghost nodes
 	const double rcst = -1.01;
 
@@ -228,7 +231,6 @@ int main(int argc, char* argv[])
 	PC_tree_destroy(&conf);
 	MPI_Finalize();
 
-#ifdef H5_HAVE_SUBFILING_VFD
 	if (std::system("grep -qw \"subfile_count=4\" subfiling_reals.h5.subfile_*.config")) {
 		return EXIT_FAILURE;
 	}
@@ -273,5 +275,4 @@ int main(int argc, char* argv[])
 	if (std::system(("grep -qw \"aggregator_count=" + std::to_string(std::min(nodes, 2)) + "\" subfiling_short_form.h5.subfile_*.config").c_str())) {
 		return EXIT_FAILURE;
 	}
-#endif
 }

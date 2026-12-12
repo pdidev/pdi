@@ -99,7 +99,7 @@ public:
 
 	File_op(File_op&&) = default;
 
-	File_op(const File_op&);
+	File_op(const File_op&) = default;
 
 	File_op(PDI::Expression&& file, Collision_policy collision_policy = Collision_policy::WRITE_INTO);
 
