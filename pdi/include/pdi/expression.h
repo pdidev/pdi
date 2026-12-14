@@ -210,11 +210,11 @@ public:
 	 */
 	void dependencies(std::unordered_set<std::string>& deps_lst) const;
 
-	// /** Return the dependencies of an expression
-	//  *
-	//  * \return the names of data and metadata needed to evaluate the expression
-	//  */
-	// std::unordered_set<std::string> dependencies() const;
+	/** Return the dependencies of an expression
+	 *
+	 * \return the names of data and metadata needed to evaluate the expression
+	 */
+	std::unordered_set<std::string> dependencies() const;
 };
 
 } // namespace PDI
