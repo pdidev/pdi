@@ -136,6 +136,6 @@ unique_ptr<Expression::Impl> Expression::Impl::Int_literal::parse(char const ** 
 	return result;
 }
 
-void Expression::Impl::Int_literal::dependencies(std::unordered_set<std::string>& deps_lst) const {};
+void Expression::Impl::Int_literal::dependencies(std::unordered_set<std::string>&) const {}
 
 } // namespace PDI

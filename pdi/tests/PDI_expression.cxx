@@ -51,7 +51,6 @@ using PDI::Array_datatype;
 using PDI::Context;
 using PDI::Data_store;
 using PDI::Datatype_sptr;
-using PDI::Datatype_template_sptr;
 using PDI::Error;
 using PDI::Expression;
 using PDI::Paraconf_wrapper;
@@ -65,7 +64,7 @@ using std::string;
 using std::to_string;
 using std::unique_ptr;
 using std::vector;
-
+using Dep_lst = std::unordered_set<std::string>;
 /*
  * Structs prepared for ExpressionTests.
  */
@@ -93,6 +92,21 @@ struct AdvancedExpressionTest: public testing::Test {
 struct AdvancedDoubleExpressionTest: public testing::Test {
 	MockContext context_mock;
 };
+
+
+/*
+ * Name:                EmptyExpressionTest.Dependencies
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *
+ * Description:         Checks if expression sependencies is correctly created.
+ */
+TEST_F(EmptyExpressionTest, Dependencies)
+{
+	Expression exp;
+	std::unordered_set<std::string> deps_lst;
+	exp.dependencies(deps_lst);
+}
 
 /*
  * Name:                EmptyExpressionTest.copy
@@ -1982,18 +1996,6 @@ TEST(StringExpressionBoolTest, to_long_boolean_string)
 	}
 }
 
-// function to check the list of dependencies
-void check_dependencies(const std::unordered_set<std::string>& expected_dependencies, const std::unordered_set<std::string>& result)
-{
-	// check the size
-	EXPECT_EQ(expected_dependencies.size(), result.size()) << "number of dependencies is not correct";
-
-	// check each data name is in the set
-	for (auto&& expected_elem: expected_dependencies) {
-		EXPECT_TRUE(result.find(expected_elem) != result.end()) << "The dependencies on data " << expected_elem << " is not found";
-	}
-}
-
 /*
  * Name:                ExpressionDependencies.Operation
  *
@@ -2010,33 +2012,21 @@ TEST(ExpressionDependencies, Operation)
 	Expression third{"$y"};
 
 	{
-		Expression result_123 = first + second + third;
-
-		std::unordered_set<std::string> expected_dependencies = {"x", "y"};
-		std::unordered_set<std::string> deps;
-		result_123.dependencies(deps);
-
-		check_dependencies(expected_dependencies, deps);
+		Dep_lst deps;
+		(first + second + third).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"x", "y"}), deps);
 	}
 
 	{
-		Expression result_23 = second + third;
-
-		std::unordered_set<std::string> expected_dependencies = {"y"};
-		std::unordered_set<std::string> deps;
-		result_23.dependencies(deps);
-
-		check_dependencies(expected_dependencies, deps);
+		Dep_lst deps;
+		(second + third).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"y"}), deps);
 	}
 
 	{
-		Expression result_12 = first + second;
-
-		std::unordered_set<std::string> expected_dependencies = {"x"};
 		std::unordered_set<std::string> deps;
-		result_12.dependencies(deps);
-
-		check_dependencies(expected_dependencies, deps);
+		(first + second).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"x"}), deps);
 	}
 }
 
@@ -2053,11 +2043,10 @@ TEST(ExpressionDependencies, StringLiteral)
 {
 	Expression result_str{"str_${z}-x_${x}"};
 
-	std::unordered_set<std::string> expected_dependencies = {"x", "z"};
-	std::unordered_set<std::string> deps;
+	Dep_lst deps;
 	result_str.dependencies(deps);
 
-	check_dependencies(expected_dependencies, deps);
+	EXPECT_EQ( (Dep_lst{"x","z"}), deps);
 }
 
 /*
@@ -2073,30 +2062,62 @@ TEST(ExpressionDependencies, StringLiteral)
 TEST(ExpressionDependencies, MapAndSeq)
 {
 	PC_tree_t map_and_seq = PC_parse_string(R"==(
-sequence: [ type: $x, subtype: $inner_attr, $dim_size] #sequence
-mapping: ##maping
-  - type: array
-  - subtype: $type_size
-  - size: 4
+sequence: [ $x, $inner_attr, $dim_size]
+mapping:
+  type: array
+  subtype: $type_size
+  size: 4
 )==");
 
 	{
 		Expression result_map{PC_get(map_and_seq, ".mapping")};
 
-		std::unordered_set<std::string> expected_dependencies = {"type_size"};
-		std::unordered_set<std::string> deps;
+		Dep_lst deps;
 		result_map.dependencies(deps);
 
-		check_dependencies(expected_dependencies, deps);
+		EXPECT_EQ((Dep_lst{"type_size"}), deps);
 	}
 
 	{
 		Expression result_seq{PC_get(map_and_seq, ".sequence")};
 
-		std::unordered_set<std::string> expected_dependencies = {"inner_attr", "x", "dim_size"};
-		std::unordered_set<std::string> deps;
+		Dep_lst deps;
 		result_seq.dependencies(deps);
 
-		check_dependencies(expected_dependencies, deps);
+		EXPECT_EQ((Dep_lst{"inner_attr", "x", "dim_size"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.MapAndSeq
+ *
+ * Tested functions:    PDI::Expression::dependencies
+ *
+ *
+ * Description:         Checks if dependencies of an mapping/sequence expression are correctly evaluated.
+ *
+ */
+
+TEST(ExpressionDependencies, ReferenceExpression)
+{
+	{
+		Expression result_str{"$a[$b].ll$c"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"a", "b", "c"}), deps);
+	}
+}
+
+TEST(ExpressionDependencies, ReferenceExpressionEDF)
+{
+	{
+		Expression result_str{"$d[$e[$f]]"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
 	}
 }

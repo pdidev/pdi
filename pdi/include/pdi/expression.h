@@ -202,13 +202,19 @@ public:
 	 */
 	static std::pair<Expression, long> parse_reference(const char* reference_str);
 
-	/** Adds the direct dependencies of an expression to deps_lst
+	/** Adds the dependencies of an expression to deps_lst
 	 *
-	 * \param[in,out] deps_lst list of names of metadata or data needed to evaluate the expression
-	 *  input: list of data names (can be non null)
-	 *  output: input and list of data names needed to evaluate the expression
+	 * \param[in,out] deps_lst set in which to accumulate the names of data and metadata needed to evaluate the expression
+	 *  input: list of data names (can be non-empty)
+	 *  output: the union of `input` and the names of data and metadata needed to evaluate the expression
 	 */
 	void dependencies(std::unordered_set<std::string>& deps_lst) const;
+
+	// /** Return the dependencies of an expression
+	//  *
+	//  * \return the names of data and metadata needed to evaluate the expression
+	//  */
+	// std::unordered_set<std::string> dependencies() const;
 };
 
 } // namespace PDI

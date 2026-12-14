@@ -168,7 +168,9 @@ std::pair<Expression, long> Expression::parse_reference(const char* reference_st
 
 void Expression::dependencies(std::unordered_set<std::string>& deps_lst) const
 {
-	m_impl->dependencies(deps_lst);
+	if (m_impl) {
+		m_impl->dependencies(deps_lst);
+	}
 }
 
 } // namespace PDI
