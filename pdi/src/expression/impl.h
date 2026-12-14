@@ -166,11 +166,11 @@ struct PDI_NO_EXPORT Expression::Impl {
 	 */
 	static std::string parse_id(char const ** val_str);
 
-	/** Adds the direct dependencies of an expression to deps_lst
+	/** Adds the dependencies of an expression to deps_lst
 	 *
-	 * \param  deps_lst list of name of metadata or data needed
-	 *  input: list of data name (can be non null)
-	 *  output: input and list of data name needed to evaluate the expression
+	 * \param[in,out] deps_lst set in which to accumulate the names of data and metadata needed to evaluate the expression
+	 *  input: list of data names (can be non-empty)
+	 *  output: the union of `input` and the names of data and metadata needed to evaluate the expression
 	 */
 	virtual void dependencies(std::unordered_set<std::string>& deps_lst) const = 0;
 };

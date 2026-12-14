@@ -2002,7 +2002,7 @@ TEST(StringExpressionBoolTest, to_long_boolean_string)
  * Tested functions:    PDI::Expression::dependencies
  *
  *
- * Description:         Checks if dependencies of an operatiString_literalon expression are correctly evaluated.
+ * Description:         Checks if dependencies of an operation expression are correctly evaluated.
  *
  */
 TEST(ExpressionDependencies, Operation)
