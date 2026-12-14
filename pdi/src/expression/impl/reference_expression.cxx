@@ -112,9 +112,7 @@ public:
 		return unique_ptr<Accessor_expression>{new Index_accessor_expression{m_expression}};
 	}
 
-	void dependencies(std::unordered_set<std::string>& deps_lst) const override {
-		m_expression.dependencies(deps_lst);
-	}
+	void dependencies(std::unordered_set<std::string>& deps_lst) const override { m_expression.dependencies(deps_lst); }
 };
 
 /// Accessor used to access record member
@@ -138,7 +136,8 @@ public:
 		return unique_ptr<Accessor_expression>{new Member_accessor_expression{m_expression}};
 	}
 
-	void dependencies(std::unordered_set<std::string>& deps_lst) const override {
+	void dependencies(std::unordered_set<std::string>& deps_lst) const override
+	{
 		m_expression.dependencies(deps_lst);
 		//throw Value_error{"dependencies Member_accessor_expression"};
 	}

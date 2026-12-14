@@ -65,6 +65,7 @@ using std::to_string;
 using std::unique_ptr;
 using std::vector;
 using Dep_lst = std::unordered_set<std::string>;
+
 /*
  * Structs prepared for ExpressionTests.
  */
@@ -92,7 +93,6 @@ struct AdvancedExpressionTest: public testing::Test {
 struct AdvancedDoubleExpressionTest: public testing::Test {
 	MockContext context_mock;
 };
-
 
 /*
  * Name:                EmptyExpressionTest.Dependencies
@@ -2046,7 +2046,7 @@ TEST(ExpressionDependencies, StringLiteral)
 	Dep_lst deps;
 	result_str.dependencies(deps);
 
-	EXPECT_EQ( (Dep_lst{"x","z"}), deps);
+	EXPECT_EQ((Dep_lst{"x", "z"}), deps);
 }
 
 /*
