@@ -104,7 +104,7 @@ struct AdvancedDoubleExpressionTest: public testing::Test {
 TEST_F(EmptyExpressionTest, Dependencies)
 {
 	Expression exp;
-	std::unordered_set<std::string> deps_lst;
+	Dep_lst deps_lst;
 	exp.dependencies(deps_lst);
 }
 
