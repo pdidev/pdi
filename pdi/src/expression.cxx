@@ -173,10 +173,10 @@ void Expression::dependencies(std::unordered_set<std::string>& deps_lst) const
 	}
 }
 
-std::unordered_set<std::string> dependencies() const
+std::unordered_set<std::string> Expression::dependencies() const
 {
 	std::unordered_set<std::string> deps_lst;
-	this->dependencies(deps_lst)
+	this->dependencies(deps_lst);
 	return deps_lst;
 }
 
