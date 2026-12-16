@@ -119,12 +119,10 @@ const Accessor<ViewT>& accessor()
 	return instance;
 }
 
-/// The type of the view actually shared with PDI: the view itself or, if the host can not access it, a host mirror
-template <class ViewT>
-using shared_view_t = std::conditional_t<
-	host_accessible_v<ViewT>,
-	ViewT,
-	decltype(Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, std::declval<const ViewT&>()))>;
+/// The type of the view actually shared with PDI: the view itself or, if mirrored, a host mirror
+template <class ViewT, bool Mirror>
+using shared_view_t
+	= std::conditional_t<Mirror, decltype(Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, std::declval<const ViewT&>())), ViewT>;
 
 } // namespace detail
 
@@ -132,12 +130,12 @@ using shared_view_t = std::conditional_t<
  *
  * It is not copiable: it is destroyed (or `reclaim`ed) to give the view back to the application.
  */
-template <class ViewT>
+template <class ViewT, bool Mirror = !detail::host_accessible_v<ViewT>>
 class Shared_view
 {
 	static_assert(Kokkos::is_view<ViewT>::value, "Only Kokkos::View can be shared");
 
-	using shared_view_type = detail::shared_view_t<ViewT>;
+	using shared_view_type = detail::shared_view_t<ViewT, Mirror>;
 
 	/// The name of the PDI data
 	std::string m_name;
@@ -159,13 +157,14 @@ class Shared_view
 
 	static shared_view_type make_shared_view(const ViewT& view)
 	{
-		if constexpr (detail::host_accessible_v<ViewT>) {
+		if constexpr (Mirror) {
+			// copy to the host, even when only writing as the plugins might only overwrite a part
+			// (this is no copy at all, and returns the view itself, if the view is already in host space)
+			return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
+		} else {
 			// the work on the view must be finished before PDI accesses it, nothing is copied
 			Kokkos::fence("PDI: before sharing a view");
 			return view;
-		} else {
-			// copy to the host, even when only writing as the plugins might only overwrite a part
-			return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
 		}
 	}
 
@@ -217,8 +216,9 @@ public:
 		m_shared = false;
 		PDI_status_t status = PDI_reclaim(m_name.c_str());
 		m_handle.accessor->destroy(m_handle.object);
-		if constexpr (!detail::host_accessible_v<ViewT> && !detail::const_elements_v<ViewT>) {
-			if (m_access & PDI_IN) Kokkos::deep_copy(m_view, m_shared_view);
+		if constexpr (Mirror && !detail::const_elements_v<ViewT>) {
+			// Kokkos does not accept to copy a view onto itself
+			if ((m_access & PDI_IN) && m_view.data() != m_shared_view.data()) Kokkos::deep_copy(m_view, m_shared_view);
 		}
 		// do not keep the view (or its mirror) alive any longer than the sharing
 		m_shared_view = shared_view_type();

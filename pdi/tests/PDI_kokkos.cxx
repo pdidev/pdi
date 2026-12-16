@@ -143,6 +143,29 @@ struct kokkos_probe_plugin: PDI::Plugin {
 
 PDI_PLUGIN(kokkos_probe)
 
+/// A view in the default memory space: device memory with a GPU backend, host memory otherwise
+using DefaultView = Kokkos::View<double**, Kokkos::LayoutRight>;
+
+constexpr bool DEFAULT_IS_HOST = Kokkos::SpaceAccessibility<Kokkos::HostSpace, DefaultView::memory_space>::accessible;
+
+/// Fills a view from the default execution space (functors, as lambdas are not allowed in test bodies with CUDA)
+struct Fill_default {
+	DefaultView view;
+
+	double base;
+
+	KOKKOS_INLINE_FUNCTION void operator() (const int i, const int j) const { view(i, j) = base + 10. * i + j; }
+};
+
+void fill_default(const DefaultView& view, double base)
+{
+	Kokkos::parallel_for(
+		"fill",
+		Kokkos::MDRangePolicy<Kokkos::Rank<2>>({0, 0}, {static_cast<int>(view.extent(0)), static_cast<int>(view.extent(1))}),
+		Fill_default{view, base}
+	);
+}
+
 class KokkosView: public ::PDI::PdiTest
 {
 protected:
@@ -346,6 +369,77 @@ TEST_F(KokkosView, MetadataSnapshot)
 	EXPECT_EQ(0., static_cast<double*>(snapshot)[0]);
 	EXPECT_EQ(23., static_cast<double*>(snapshot)[11]);
 	ASSERT_EQ(PDI_OK, PDI_release("meta_view"));
+}
+
+/// Views in the default memory space (device memory with a GPU backend) are read from a host copy.
+/// No fence is needed in the application: PDI waits for the work on the view.
+TEST_F(KokkosView, DefaultSpaceRead)
+{
+	DefaultView field("field", 3, 4);
+	fill_default(field, 0.);
+	ASSERT_EQ(PDI_OK, PDI::kokkos::expose("field", field, PDI_OUT));
+
+	ASSERT_EQ(1, g_seen.size());
+	auto&& seen = g_seen[0];
+	if constexpr (DEFAULT_IS_HOST) {
+		EXPECT_EQ(field.data(), seen.address);
+	} else {
+		EXPECT_NE(field.data(), seen.address);
+	}
+	EXPECT_EQ((std::vector<size_t>{3, 4}), seen.sizes);
+	std::vector<double> expected(12);
+	std::iota(expected.begin(), expected.end(), 0.);
+	for (size_t i = 0; i < 12; ++i) {
+		expected[i] = static_cast<double>(10 * (i / 4) + i % 4);
+	}
+	EXPECT_EQ(expected, seen.values);
+	EXPECT_FALSE(seen.writable);
+	EXPECT_EQ(1, field.use_count());
+}
+
+/// What plugins write in a view in the default memory space ends up in the view
+TEST_F(KokkosView, DefaultSpaceWrite)
+{
+	DefaultView field("field", 3, 4);
+	fill_default(field, 100.);
+	ASSERT_EQ(PDI_OK, PDI::kokkos::expose("field", field, PDI_INOUT));
+
+	ASSERT_EQ(1, g_seen.size());
+	EXPECT_TRUE(g_seen[0].writable);
+	// the probe saw the content of the view before it overwrote it
+	EXPECT_EQ(100., g_seen[0].values[0]);
+	EXPECT_EQ(123., g_seen[0].values[11]);
+
+	EXPECT_EQ(1, field.use_count());
+
+	// (on a host backend this "copy" is the view itself)
+	auto host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, field);
+	for (size_t i = 0; i < 3; ++i) {
+		for (size_t j = 0; j < 4; ++j) {
+			EXPECT_EQ(PROBE_VALUE, host(i, j));
+		}
+	}
+}
+
+/// The path for views the host can not access, forced on a host view: same results, no copy to make
+TEST_F(KokkosView, ForcedMirror)
+{
+	View2 field = make_field();
+	{
+		PDI::kokkos::Shared_view<View2, true> shared("field", field, PDI_INOUT);
+		ASSERT_EQ(PDI_OK, shared.status());
+		ASSERT_EQ(1, g_seen.size());
+		EXPECT_TRUE(g_seen[0].writable);
+		EXPECT_EQ(field.data(), g_seen[0].address); // a mirror of a host view is the view itself
+		EXPECT_EQ(PDI_OK, shared.reclaim());
+		EXPECT_EQ(PDI_OK, shared.reclaim()); // reclaiming twice is harmless
+	}
+	for (size_t i = 0; i < 3; ++i) {
+		for (size_t j = 0; j < 4; ++j) {
+			EXPECT_EQ(PROBE_VALUE, field(i, j));
+		}
+	}
+	EXPECT_EQ(1, field.use_count());
 }
 
 /// Kokkos requires views to be gone at finalization: the application must finalize PDI first

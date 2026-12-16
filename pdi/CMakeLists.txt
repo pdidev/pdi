@@ -104,7 +104,8 @@ if("${BUILD_PYTHON}")
 	find_package(pybind11 "${PDI_REQUIRED_PYBIND11_VERSION}" REQUIRED)
 endif()
 if("${BUILD_KOKKOS}")
-	find_package(Kokkos REQUIRED) # Kokkos 5 or later, requires C++20
+	set(PDI_REQUIRED_KOKKOS_VERSION 5.0) # used in PDIConfig too, tested with 5.2 and 5.3
+	find_package(Kokkos "${PDI_REQUIRED_KOKKOS_VERSION}" REQUIRED) # must match PDIConfig.cmake.in
 endif()
 if("${BUILD_FORTRAN}" OR "${BUILD_DOCUMENTATION}")
 	add_subdirectory("../vendor/zpp-1.1.2/" "zpp")
