@@ -433,15 +433,13 @@ void File_op::execute(Logger& logger, Context& ctx)
 				if (0 > H5Pset_fapl_subfiling(file_lst, &subf_config)) handle_hdf5_err();
 			}
 #else
-			{
-				string sf_policy_str = subfiling().policy().to_string(ctx);
-				if (sf_policy_str == "CONTINUE") {
-					logger.warn("Used HDF5 does not support subfiling. HDF5 subfiling is ignored");
-				} else if (sf_policy_str == "STOP") {
-					throw System_error("Used HDF5 does not support subfiling. Please set subfiling to 0.");
-				} else {
+			string sf_policy_str = subfiling().policy().to_string(ctx);
+			if (sf_policy_str == "CONTINUE") {
+				logger.warn("Used HDF5 does not support subfiling. HDF5 subfiling is ignored");
+			} else if (sf_policy_str == "STOP") {
+				throw System_error("Used HDF5 does not support subfiling. Please set subfiling to 0.");
+			} else {
 					throw Value_error("invalid value for subfiling.policy: `{}'", sf_policy_str);
-				}
 			}
 #endif
 		}

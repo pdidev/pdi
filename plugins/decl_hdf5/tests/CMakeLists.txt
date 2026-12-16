@@ -152,6 +152,7 @@ if("${BUILD_HDF5_PARALLEL}")
 	add_test(NAME decl_hdf5_subfiling_policy COMMAND "${RUNTEST_DIR}" "${MPIEXEC}" "${MPIEXEC_NUMPROC_FLAG}" 2 ${MPIEXEC_PREFLAGS} "$<TARGET_FILE:decl_hdf5_subfiling_policy>" ${MPIEXEC_POSTFLAGS})
 	set_property(TEST decl_hdf5_subfiling_policy PROPERTY TIMEOUT 15)
 	set_property(TEST decl_hdf5_subfiling_policy PROPERTY PROCESSORS 2)
+	set_property(TEST decl_hdf5_subfiling_policy PROPERTY SKIP_RETURN_CODE 77)
 endif()
 
 if("${BUILD_FORTRAN}")

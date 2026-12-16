@@ -65,7 +65,7 @@ int main(int argc, char* argv[])
 	MPI_Query_thread(&provided);
 	if (provided >= MPI_THREAD_MULTIPLE) {
 		printf("MPI provides MPI_THREAD_MULTIPLE without being asked to, the policies can not be tested\n");
-		MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+		MPI_Abort(MPI_COMM_WORLD, 77);
 	}
 
 	PC_tree_t conf = PC_parse_string(CONFIG_YAML);
