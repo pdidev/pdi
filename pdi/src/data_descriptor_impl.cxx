@@ -38,6 +38,7 @@
 #include "pdi/plugin.h"
 #include "pdi/ref_any.h"
 #include "pdi/scalar_datatype.h"
+#include "pdi/view_datatype.h"
 
 #include "data_descriptor_impl.h"
 
@@ -174,6 +175,12 @@ try {
 void* Data_descriptor_impl::share(Ref data_ref, bool read, bool write)
 try {
 	assert((!metadata() || !m_refs.empty()) && "metadata descriptors should always keep a placeholder");
+	// A handle to a view is replaced by the array it gives access to: plugins only ever see arrays.
+	// This is zero-copy, the new reference is made on the buffer holding the handle so the handle
+	// (and thus the view content) remains alive as long as the array is referenced.
+	while (data_ref && dynamic_cast<const View_datatype*>(data_ref.type().get())) {
+		data_ref = data_ref.dereference();
+	}
 	// metadata must provide read access
 	if (metadata() && !Ref_r(data_ref)) {
 		throw Permission_error{"Metadata sharing must offer read access"};

@@ -75,6 +75,7 @@ add_executable(PDI_unit_tests
 		PDI_scalar_datatype.cxx
 		PDI_test_parse_types.cxx
 		PDI_tuple_datatype.cxx
+		PDI_view_datatype.cxx
 		plugin_api_version.cxx
 		plugin_store.cxx
 		)
@@ -127,4 +128,13 @@ endif()
 add_test(NAME PDI_test_env_zsh COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/test_env_sh" "${PDI_BINARY_DIR}/env.bash")
 if(NOT "${ENABLE_ZSH}")
 	set_property(TEST PDI_test_env_zsh PROPERTY DISABLED TRUE)
+endif()
+
+if("${BUILD_KOKKOS}")
+	# its own main initializes Kokkos, PDI must be finalized before Kokkos (views are held by PDI)
+	add_executable(PDI_kokkos_tests PDI_kokkos.cxx)
+	# export the symbols of the probe plugin, that PDI looks up in the executable
+	set_target_properties(PDI_kokkos_tests PROPERTIES ENABLE_EXPORTS TRUE)
+	target_link_libraries(PDI_kokkos_tests PDI::PDI_kokkos Threads::Threads GTest::gtest GTest::gmock)
+	gtest_discover_tests(PDI_kokkos_tests)
 endif()

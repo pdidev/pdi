@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,7 @@
 #include "pdi/record_datatype.h"
 #include "pdi/scalar_datatype.h"
 #include "pdi/tuple_datatype.h"
+#include "pdi/view_datatype.h"
 
 #include "pdi/datatype_template.h"
 
@@ -270,6 +272,27 @@ public:
 	{}
 
 	Datatype_sptr evaluate(Context& ctx) const override { return Pointer_datatype::make(m_subtype->evaluate(ctx), m_attributes); }
+};
+
+class View_template: public Datatype_template
+{
+	/// Declared type of the elements, null if not declared
+	Datatype_template_sptr m_subtype;
+
+	/// Declared rank, if any
+	std::optional<size_t> m_rank;
+
+public:
+	View_template(Datatype_template_sptr subtype, std::optional<size_t> rank, PC_tree_t datatype_tree)
+		: Datatype_template(datatype_tree)
+		, m_subtype{std::move(subtype)}
+		, m_rank{rank}
+	{}
+
+	Datatype_sptr evaluate(Context& ctx) const override
+	{
+		return View_datatype::make(m_subtype ? m_subtype->evaluate(ctx) : nullptr, m_rank, m_attributes);
+	}
 };
 
 class Tuple_template: public Datatype_template
@@ -559,6 +582,25 @@ Datatype_template_sptr to_pointer_datatype_template(Context& ctx, PC_tree_t node
 	return unique_ptr<Pointer_template>{new Pointer_template{ctx.datatype(subtype_conf), node}};
 }
 
+Datatype_template_sptr to_view_datatype_template(Context& ctx, PC_tree_t node)
+{
+	Datatype_template_sptr subtype;
+	PC_tree_t subtype_conf = PC_get(node, ".subtype");
+	if (!PC_status(subtype_conf)) {
+		subtype = ctx.datatype(subtype_conf);
+	}
+	std::optional<size_t> rank;
+	PC_tree_t rank_conf = PC_get(node, ".rank");
+	if (!PC_status(rank_conf)) {
+		long rank_value = to_long(rank_conf);
+		if (rank_value < 0) {
+			throw Spectree_error{rank_conf, "View `rank' can not be negative: {}", rank_value};
+		}
+		rank = static_cast<size_t>(rank_value);
+	}
+	return unique_ptr<View_template>{new View_template{std::move(subtype), rank, node}};
+}
+
 } // namespace
 
 Datatype_template::Datatype_template(const Attributes_map& attributes)
@@ -634,6 +676,7 @@ void Datatype_template::load_basic_datatypes(Logger& logger, Context& ctx)
 	ctx.add_datatype("record", to_record_datatype_template);
 	ctx.add_datatype("pointer", to_pointer_datatype_template);
 	ctx.add_datatype("tuple", to_tuple_datatype_template);
+	ctx.add_datatype("kokkos_view", to_view_datatype_template);
 
 	// C basic types
 
