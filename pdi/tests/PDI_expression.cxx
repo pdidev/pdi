@@ -120,8 +120,6 @@ TEST_F(EmptyExpressionTest, Dependencies)
 	}
 }
 
-
-
 /*
  * Name:                EmptyExpressionTest.copy
  *
