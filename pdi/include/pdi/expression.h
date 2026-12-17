@@ -29,6 +29,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -200,6 +201,20 @@ public:
 	 * \return resulted reference exrpession and number of bytes read from reference_str
 	 */
 	static std::pair<Expression, long> parse_reference(const char* reference_str);
+
+	/** Adds the dependencies of an expression to deps_lst
+	 *
+	 * \param[in,out] deps_lst set in which to accumulate the names of data and metadata needed to evaluate the expression
+	 *  input: list of data names (can be non-empty)
+	 *  output: the union of `input` and the names of data and metadata needed to evaluate the expression
+	 */
+	void dependencies(std::unordered_set<std::string>& deps_lst) const;
+
+	/** Return the dependencies of an expression
+	 *
+	 * \return the names of data and metadata needed to evaluate the expression
+	 */
+	std::unordered_set<std::string> dependencies() const;
 };
 
 } // namespace PDI

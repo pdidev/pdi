@@ -64,6 +64,7 @@ using std::string;
 using std::to_string;
 using std::unique_ptr;
 using std::vector;
+using Dep_lst = std::unordered_set<std::string>;
 
 /*
  * Structs prepared for ExpressionTests.
@@ -92,6 +93,32 @@ struct AdvancedExpressionTest: public testing::Test {
 struct AdvancedDoubleExpressionTest: public testing::Test {
 	MockContext context_mock;
 };
+
+/*
+ * Name:                EmptyExpressionTest.Dependencies
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ * Description:         Checks if expression dependencies is correctly created.
+ */
+TEST_F(EmptyExpressionTest, Dependencies)
+{
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression exp;
+		Dep_lst deps_lst;
+		exp.dependencies(deps_lst);
+		EXPECT_EQ((Dep_lst{}), deps_lst);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression exp;
+		Dep_lst deps_lst = exp.dependencies();
+		EXPECT_EQ((Dep_lst{}), deps_lst);
+	}
+}
 
 /*
  * Name:                EmptyExpressionTest.copy
@@ -1978,5 +2005,256 @@ TEST(StringExpressionBoolTest, to_long_boolean_string)
 	const vector<string> v_fneg{"n1", "nO", "N0", "Nope", "NOO", "faLse", "Fals", "FaLSE", "OfF", "0f", "FF"};
 	for (auto&& string_value: v_fneg) {
 		EXPECT_THROW(PDI::Expression(string_value).to_long(context_mock), PDI::Error);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.Operation
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ *
+ * Description:         Checks if dependencies of an operation expression are correctly evaluated.
+ *
+ */
+TEST(ExpressionDependencies, Operation)
+{
+	Expression first{"$x"};
+	Expression second{"4"};
+	Expression third{"$y"};
+
+	// tests for function dependencies(std::unordered_set<std::string>&)
+	{
+		Dep_lst deps;
+		(first + second + third).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"x", "y"}), deps);
+	}
+
+	{
+		Dep_lst deps;
+		(second + third).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"y"}), deps);
+	}
+
+	{
+		Dep_lst deps;
+		(first + second).dependencies(deps);
+		EXPECT_EQ((Dep_lst{"x"}), deps);
+	}
+
+	// tests for function std::unordered_set<std::string> dependencies()
+	{
+		Dep_lst deps = (first + second + third).dependencies();
+		EXPECT_EQ((Dep_lst{"x", "y"}), deps);
+	}
+
+	{
+		Dep_lst deps = (second + third).dependencies();
+		EXPECT_EQ((Dep_lst{"y"}), deps);
+	}
+
+	{
+		Dep_lst deps = (first + second).dependencies();
+		EXPECT_EQ((Dep_lst{"x"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.StringLiteral
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ *
+ * Description:         Checks if dependencies of a String_literal expression are correctly evaluated.
+ *
+ */
+TEST(ExpressionDependencies, StringLiteral)
+{
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"str_${z}-x_${x}"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"x", "z"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"str_${z}-x_${x}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"x", "z"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.MapAndSeq
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ * Description:         Checks if dependencies of an mapping/sequence expression are correctly evaluated.
+ *
+ */
+
+TEST(ExpressionDependencies, MapAndSeq)
+{
+	PC_tree_t map_and_seq = PC_parse_string(R"==(
+sequence: [ $x, $inner_attr, $dim_size]
+mapping:
+  type: array
+  subtype: $type_size
+  size: 4
+)==");
+
+	// tests for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_map{PC_get(map_and_seq, ".mapping")};
+
+		Dep_lst deps;
+		result_map.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"type_size"}), deps);
+	}
+
+	{
+		Expression result_seq{PC_get(map_and_seq, ".sequence")};
+
+		Dep_lst deps;
+		result_seq.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"inner_attr", "x", "dim_size"}), deps);
+	}
+
+	// tests for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_map{PC_get(map_and_seq, ".mapping")};
+
+		Dep_lst deps = result_map.dependencies();
+
+		EXPECT_EQ((Dep_lst{"type_size"}), deps);
+	}
+
+	{
+		Expression result_seq{PC_get(map_and_seq, ".sequence")};
+
+		Dep_lst deps = result_seq.dependencies();
+
+		EXPECT_EQ((Dep_lst{"inner_attr", "x", "dim_size"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.ReferenceExpressionIndexAccessor
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies() *
+ *
+ * Description:         Checks if dependencies of an reference expression with index accessor are correctly evaluated.
+ *
+ */
+
+TEST(ExpressionDependencies, ReferenceExpressionIndexAccessor)
+{
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"$a[$b].c"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"a", "b"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$a[$b].c"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "b"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.NestedReference
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ * Description:         Checks if dependencies of an nested reference expression are correctly evaluated.
+ *
+ */
+TEST(ExpressionDependencies, NestedReference)
+{
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"$d[$e[$f]]"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$d[$e[$f]]"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+	}
+}
+
+/*
+ * Name:                ExpressionDependencies.ReferenceExpressionMemberAccessor
+ *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
+ *
+ * Description:         Checks if dependencies of an reference expression with member accessor are correctly evaluated.
+ *
+ */
+
+TEST(ExpressionDependencies, ReferenceExpressionMemberAccessor)
+{
+	// tests for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"$a.b${c}.d${e}"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"a", "c", "e"}), deps);
+	}
+	{
+		Expression result_str{"${a.array[${i}].array[${j}]}"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"a", "i", "j"}), deps);
+	}
+
+	// tests for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$a.b${c}.d${e}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "c", "e"}), deps);
+	}
+	{
+		Expression result_str{"${a.array[${i}].array[${j}]}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "i", "j"}), deps);
 	}
 }

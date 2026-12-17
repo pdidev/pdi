@@ -32,6 +32,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -76,6 +77,15 @@ struct Accessor_expression {
 	 */
 	virtual std::unique_ptr<Accessor_expression> clone() const = 0;
 
+
+	/** Adds the dependencies of an accessor expression to deps_lst
+	 *
+	 * \param[in,out] deps_lst set in which to accumulate the names of data and metadata needed to evaluate the expression
+	 *  input: list of data names (can be non-empty)
+	 *  output: the union of `input` and the names of data and metadata needed to evaluate the expression
+	 */
+	virtual void dependencies(std::unordered_set<std::string>& deps_lst) const = 0;
+
 	/** Destroys expression accessor
 	 */
 	virtual ~Accessor_expression() = default;
@@ -101,6 +111,8 @@ public:
 	{
 		return unique_ptr<Accessor_expression>{new Index_accessor_expression{m_expression}};
 	}
+
+	void dependencies(std::unordered_set<std::string>& deps_lst) const override { m_expression.dependencies(deps_lst); }
 };
 
 /// Accessor used to access record member
@@ -123,6 +135,8 @@ public:
 	{
 		return unique_ptr<Accessor_expression>{new Member_accessor_expression{m_expression}};
 	}
+
+	void dependencies(std::unordered_set<std::string>& deps_lst) const override { m_expression.dependencies(deps_lst); }
 };
 
 Expression::Impl::Reference_expression::Reference_expression() = default;
@@ -356,6 +370,14 @@ unique_ptr<Expression::Impl> Expression::Impl::Reference_expression::parse(char 
 
 	*val_str = ref;
 	return result;
+}
+
+void Expression::Impl::Reference_expression::dependencies(std::unordered_set<std::string>& deps_lst) const
+{
+	deps_lst.insert(m_referenced);
+	for (auto&& accessor: m_subelements) {
+		accessor->dependencies(deps_lst);
+	}
 }
 
 } // namespace PDI

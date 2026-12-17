@@ -29,6 +29,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 
 #include "pdi/array_datatype.h"
 #include "pdi/context.h"
@@ -163,6 +164,20 @@ std::pair<Expression, long> Expression::parse_reference(const char* reference_st
 	const char* reference_str_to_parse = reference_str;
 	unique_ptr<Expression::Impl> reference_impl = Expression::Impl::Reference_expression::parse(&reference_str_to_parse);
 	return {std::move(reference_impl), reference_str_to_parse - reference_str};
+}
+
+void Expression::dependencies(std::unordered_set<std::string>& deps_lst) const
+{
+	if (m_impl) {
+		m_impl->dependencies(deps_lst);
+	}
+}
+
+std::unordered_set<std::string> Expression::dependencies() const
+{
+	std::unordered_set<std::string> deps_lst;
+	this->dependencies(deps_lst);
+	return deps_lst;
 }
 
 } // namespace PDI
