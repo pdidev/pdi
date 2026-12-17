@@ -24,6 +24,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <iostream>
 #include <numeric>
 #include <string>
 #include <utility>
@@ -440,6 +442,23 @@ TEST_F(KokkosView, ForcedMirror)
 		}
 	}
 	EXPECT_EQ(1, field.use_count());
+}
+
+/// Reports the backend the tests run on and, if PDI_KOKKOS_TEST_EXPECT is "device" or "host", checks it:
+/// the other tests pass on any backend, this one tells whether the GPU is really the one in use.
+TEST(KokkosBackend, Report)
+{
+	std::string execution_space = Kokkos::DefaultExecutionSpace::name();
+	std::string memory_space = DefaultView::memory_space::name();
+	std::cout << "[ BACKEND  ] default execution space: " << execution_space << ", default memory space: " << memory_space
+	          << (DEFAULT_IS_HOST ? " (host accessible)" : " (not host accessible: views are mirrored)") << std::endl;
+	RecordProperty("execution_space", execution_space);
+	RecordProperty("memory_space", memory_space);
+	if (const char* expected = std::getenv("PDI_KOKKOS_TEST_EXPECT")) {
+		const std::string expectation = expected;
+		ASSERT_TRUE(expectation == "host" || expectation == "device") << "PDI_KOKKOS_TEST_EXPECT must be `host' or `device'";
+		EXPECT_EQ(expectation == "host", DEFAULT_IS_HOST) << "the default memory space is " << memory_space;
+	}
 }
 
 /// Kokkos requires views to be gone at finalization: the application must finalize PDI first

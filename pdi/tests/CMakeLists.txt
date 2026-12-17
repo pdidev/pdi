@@ -136,5 +136,7 @@ if("${BUILD_KOKKOS}")
 	# export the symbols of the probe plugin, that PDI looks up in the executable
 	set_target_properties(PDI_kokkos_tests PROPERTIES ENABLE_EXPORTS TRUE)
 	target_link_libraries(PDI_kokkos_tests PDI::PDI_kokkos Threads::Threads GTest::gtest GTest::gmock)
-	gtest_discover_tests(PDI_kokkos_tests)
+	# list the tests when running them (not after the build): the executable initializes Kokkos (thus the GPU, if any)
+	# and needs the runtime environment of PDI (env.sh)
+	gtest_discover_tests(PDI_kokkos_tests DISCOVERY_MODE PRE_TEST)
 endif()
