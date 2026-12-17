@@ -14,6 +14,9 @@ and this project adheres to
 #### Added
 * Support for `ioc_selection` parameter in YAML configuration to select the HDF5 subfiling I/O concentrator strategy as per
   [#804](https://github.com/pdidev/pdi/issues/804)
+* The `PDI_COMPUTE_VERSION(MAJOR, MINOR, PATCH)` macro computes a version to
+  compare with `PDI_VERSION` or with what `PDI_version` provides, in `#if` as
+  well as in code, as per [#934](https://github.com/pdidev/pdi/issues/934)
 * In Decl'HDF5 the `mpio` key at file level sets the default for the datasets
   of the file, as requested in [#761](https://github.com/pdidev/pdi/issues/761)
 
