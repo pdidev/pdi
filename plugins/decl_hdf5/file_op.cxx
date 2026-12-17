@@ -439,7 +439,7 @@ void File_op::execute(Logger& logger, Context& ctx)
 			} else if (sf_policy_str == "STOP") {
 				throw System_error("Used HDF5 does not support subfiling. Please set subfiling to 0.");
 			} else {
-					throw Value_error("invalid value for subfiling.policy: `{}'", sf_policy_str);
+				throw Value_error("invalid value for subfiling.policy: `{}'", sf_policy_str);
 			}
 #endif
 		}
