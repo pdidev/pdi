@@ -173,6 +173,12 @@ struct PDI_NO_EXPORT Expression::Impl {
 	 *  output: the union of `input` and the names of data and metadata needed to evaluate the expression
 	 */
 	virtual void dependencies(std::unordered_set<std::string>& deps_lst) const = 0;
+
+	/** Return the dependencies of an expression
+	 *
+	 * \return the names of data and metadata needed to evaluate the expression
+	 */
+	virtual std::unordered_set<std::string> dependencies() const;
 };
 
 } // namespace PDI

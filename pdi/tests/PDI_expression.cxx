@@ -106,6 +106,7 @@ TEST_F(EmptyExpressionTest, Dependencies)
 	Expression exp;
 	Dep_lst deps_lst;
 	exp.dependencies(deps_lst);
+	EXPECT_EQ( (Dep_lst{}), deps_lst);
 }
 
 /*
@@ -2024,7 +2025,7 @@ TEST(ExpressionDependencies, Operation)
 	}
 
 	{
-		std::unordered_set<std::string> deps;
+		Dep_lst deps;
 		(first + second).dependencies(deps);
 		EXPECT_EQ((Dep_lst{"x"}), deps);
 	}
@@ -2089,35 +2090,77 @@ mapping:
 }
 
 /*
- * Name:                ExpressionDependencies.MapAndSeq
+ * Name:                ExpressionDependencies.ReferenceExpressionIndexAccessor
  *
  * Tested functions:    PDI::Expression::dependencies
  *
  *
- * Description:         Checks if dependencies of an mapping/sequence expression are correctly evaluated.
+ * Description:         Checks if dependencies of an reference expression with index accessor are correctly evaluated.
  *
  */
 
-TEST(ExpressionDependencies, ReferenceExpression)
+TEST(ExpressionDependencies, ReferenceExpressionIndexAccessor)
 {
-	{
-		Expression result_str{"$a[$b].ll$c"};
+	Expression result_str{"$a[$b].c"};
 
-		Dep_lst deps;
-		result_str.dependencies(deps);
+	Dep_lst deps;
+	result_str.dependencies(deps);
 
-		EXPECT_EQ((Dep_lst{"a", "b", "c"}), deps);
-	}
+	EXPECT_EQ((Dep_lst{"a", "b"}), deps);
 }
 
-TEST(ExpressionDependencies, ReferenceExpressionEDF)
+/*
+ * Name:                ExpressionDependencies.NestedReference
+ *
+ * Tested functions:    PDI::Expression::dependencies
+ *
+ *
+ * Description:         Checks if dependencies of an nested reference expression are correctly evaluated.
+ *
+ */
+TEST(ExpressionDependencies, NestedReference)
+{
+	Expression result_str{"$d[$e[$f]]"};
+
+	Dep_lst deps;
+	result_str.dependencies(deps);
+
+	EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+}
+
+/*
+ * Name:                ExpressionDependencies.ReferenceExpressionMemberAccessor
+ *
+ * Tested functions:    PDI::Expression::dependencies
+ *
+ *
+ * Description:         Checks if dependencies of an reference expression with member accessor are correctly evaluated.
+ *
+ */
+
+TEST(ExpressionDependencies, ReferenceExpressionMemberAccessor)
 {
 	{
-		Expression result_str{"$d[$e[$f]]"};
+		Expression result_str{"$a.b${c}.d${e}"};
 
 		Dep_lst deps;
 		result_str.dependencies(deps);
 
-		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+		EXPECT_EQ((Dep_lst{"a", "c", "e"}), deps);
+	}
+	{
+		Expression result_str{"${a.array[${i}].array[${j}]}"};
+
+		Dep_lst deps;
+		result_str.dependencies(deps);
+
+		EXPECT_EQ((Dep_lst{"a", "i", "j"}), deps);
+	}
+	{
+		Expression result_str{"${a.array[${i}].array[${j}]}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "i", "j"}), deps);
 	}
 }

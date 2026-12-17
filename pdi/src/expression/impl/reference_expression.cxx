@@ -139,7 +139,6 @@ public:
 	void dependencies(std::unordered_set<std::string>& deps_lst) const override
 	{
 		m_expression.dependencies(deps_lst);
-		//throw Value_error{"dependencies Member_accessor_expression"};
 	}
 };
 
