@@ -17,6 +17,8 @@ and this project adheres to
 * The `PDI_COMPUTE_VERSION(MAJOR, MINOR, PATCH)` macro computes a version to
   compare with `PDI_VERSION` or with what `PDI_version` provides, in `#if` as
   well as in code, as per [#934](https://github.com/pdidev/pdi/issues/934)
+* In Decl'HDF5 the `mpio` key at file level sets the default for the datasets
+  of the file, as requested in [#761](https://github.com/pdidev/pdi/issues/761)
 
 #### Changed
 
