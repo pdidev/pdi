@@ -98,16 +98,29 @@ struct AdvancedDoubleExpressionTest: public testing::Test {
  * Name:                EmptyExpressionTest.Dependencies
  *
  * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
- * Description:         Checks if expression sependencies is correctly created.
+ * Description:         Checks if expression dependencies is correctly created.
  */
 TEST_F(EmptyExpressionTest, Dependencies)
 {
-	Expression exp;
-	Dep_lst deps_lst;
-	exp.dependencies(deps_lst);
-	EXPECT_EQ( (Dep_lst{}), deps_lst);
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression exp;
+		Dep_lst deps_lst;
+		exp.dependencies(deps_lst);
+		EXPECT_EQ((Dep_lst{}), deps_lst);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression exp;
+		Dep_lst deps_lst = exp.dependencies();
+		EXPECT_EQ((Dep_lst{}), deps_lst);
+	}
 }
+
+
 
 /*
  * Name:                EmptyExpressionTest.copy
@@ -2000,7 +2013,8 @@ TEST(StringExpressionBoolTest, to_long_boolean_string)
 /*
  * Name:                ExpressionDependencies.Operation
  *
- * Tested functions:    PDI::Expression::dependencies
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
  *
  * Description:         Checks if dependencies of an operation expression are correctly evaluated.
@@ -2012,6 +2026,7 @@ TEST(ExpressionDependencies, Operation)
 	Expression second{"4"};
 	Expression third{"$y"};
 
+	// tests for function dependencies(std::unordered_set<std::string>&)
 	{
 		Dep_lst deps;
 		(first + second + third).dependencies(deps);
@@ -2029,12 +2044,29 @@ TEST(ExpressionDependencies, Operation)
 		(first + second).dependencies(deps);
 		EXPECT_EQ((Dep_lst{"x"}), deps);
 	}
+
+	// tests for function std::unordered_set<std::string> dependencies()
+	{
+		Dep_lst deps = (first + second + third).dependencies();
+		EXPECT_EQ((Dep_lst{"x", "y"}), deps);
+	}
+
+	{
+		Dep_lst deps = (second + third).dependencies();
+		EXPECT_EQ((Dep_lst{"y"}), deps);
+	}
+
+	{
+		Dep_lst deps = (first + second).dependencies();
+		EXPECT_EQ((Dep_lst{"x"}), deps);
+	}
 }
 
 /*
  * Name:                ExpressionDependencies.StringLiteral
  *
- * Tested functions:    PDI::Expression::dependencies
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
  *
  * Description:         Checks if dependencies of a String_literal expression are correctly evaluated.
@@ -2042,19 +2074,31 @@ TEST(ExpressionDependencies, Operation)
  */
 TEST(ExpressionDependencies, StringLiteral)
 {
-	Expression result_str{"str_${z}-x_${x}"};
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"str_${z}-x_${x}"};
 
-	Dep_lst deps;
-	result_str.dependencies(deps);
+		Dep_lst deps;
+		result_str.dependencies(deps);
 
-	EXPECT_EQ((Dep_lst{"x", "z"}), deps);
+		EXPECT_EQ((Dep_lst{"x", "z"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"str_${z}-x_${x}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"x", "z"}), deps);
+	}
 }
 
 /*
  * Name:                ExpressionDependencies.MapAndSeq
  *
- * Tested functions:    PDI::Expression::dependencies
- *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
  * Description:         Checks if dependencies of an mapping/sequence expression are correctly evaluated.
  *
@@ -2070,6 +2114,7 @@ mapping:
   size: 4
 )==");
 
+	// tests for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
 	{
 		Expression result_map{PC_get(map_and_seq, ".mapping")};
 
@@ -2087,13 +2132,30 @@ mapping:
 
 		EXPECT_EQ((Dep_lst{"inner_attr", "x", "dim_size"}), deps);
 	}
+
+	// tests for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_map{PC_get(map_and_seq, ".mapping")};
+
+		Dep_lst deps = result_map.dependencies();
+
+		EXPECT_EQ((Dep_lst{"type_size"}), deps);
+	}
+
+	{
+		Expression result_seq{PC_get(map_and_seq, ".sequence")};
+
+		Dep_lst deps = result_seq.dependencies();
+
+		EXPECT_EQ((Dep_lst{"inner_attr", "x", "dim_size"}), deps);
+	}
 }
 
 /*
  * Name:                ExpressionDependencies.ReferenceExpressionIndexAccessor
  *
- * Tested functions:    PDI::Expression::dependencies
- *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies() *
  *
  * Description:         Checks if dependencies of an reference expression with index accessor are correctly evaluated.
  *
@@ -2101,38 +2163,62 @@ mapping:
 
 TEST(ExpressionDependencies, ReferenceExpressionIndexAccessor)
 {
-	Expression result_str{"$a[$b].c"};
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"$a[$b].c"};
 
-	Dep_lst deps;
-	result_str.dependencies(deps);
+		Dep_lst deps;
+		result_str.dependencies(deps);
 
-	EXPECT_EQ((Dep_lst{"a", "b"}), deps);
+		EXPECT_EQ((Dep_lst{"a", "b"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$a[$b].c"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "b"}), deps);
+	}
 }
 
 /*
  * Name:                ExpressionDependencies.NestedReference
  *
- * Tested functions:    PDI::Expression::dependencies
- *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
  * Description:         Checks if dependencies of an nested reference expression are correctly evaluated.
  *
  */
 TEST(ExpressionDependencies, NestedReference)
 {
-	Expression result_str{"$d[$e[$f]]"};
+	// test for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
+	{
+		Expression result_str{"$d[$e[$f]]"};
 
-	Dep_lst deps;
-	result_str.dependencies(deps);
+		Dep_lst deps;
+		result_str.dependencies(deps);
 
-	EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+	}
+
+	// test for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$d[$e[$f]]"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"d", "e", "f"}), deps);
+	}
 }
 
 /*
  * Name:                ExpressionDependencies.ReferenceExpressionMemberAccessor
  *
- * Tested functions:    PDI::Expression::dependencies
- *
+ * Tested functions:    PDI::Expression::dependencies(std::unordered_set<std::string>&)
+ *                      std::unordered_set<std::string> PDI::Expression::dependencies()
  *
  * Description:         Checks if dependencies of an reference expression with member accessor are correctly evaluated.
  *
@@ -2140,6 +2226,7 @@ TEST(ExpressionDependencies, NestedReference)
 
 TEST(ExpressionDependencies, ReferenceExpressionMemberAccessor)
 {
+	// tests for function PDI::Expression::dependencies(std::unordered_set<std::string>&)
 	{
 		Expression result_str{"$a.b${c}.d${e}"};
 
@@ -2155,6 +2242,15 @@ TEST(ExpressionDependencies, ReferenceExpressionMemberAccessor)
 		result_str.dependencies(deps);
 
 		EXPECT_EQ((Dep_lst{"a", "i", "j"}), deps);
+	}
+
+	// tests for function std::unordered_set<std::string> PDI::Expression::dependencies()
+	{
+		Expression result_str{"$a.b${c}.d${e}"};
+
+		Dep_lst deps = result_str.dependencies();
+
+		EXPECT_EQ((Dep_lst{"a", "c", "e"}), deps);
 	}
 	{
 		Expression result_str{"${a.array[${i}].array[${j}]}"};

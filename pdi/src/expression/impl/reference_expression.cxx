@@ -136,10 +136,7 @@ public:
 		return unique_ptr<Accessor_expression>{new Member_accessor_expression{m_expression}};
 	}
 
-	void dependencies(std::unordered_set<std::string>& deps_lst) const override
-	{
-		m_expression.dependencies(deps_lst);
-	}
+	void dependencies(std::unordered_set<std::string>& deps_lst) const override { m_expression.dependencies(deps_lst); }
 };
 
 Expression::Impl::Reference_expression::Reference_expression() = default;

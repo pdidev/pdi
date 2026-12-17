@@ -157,7 +157,8 @@ string Expression::Impl::parse_id(char const ** val_str)
 	return result;
 }
 
-std::unordered_set<std::string> Expression::Impl::dependencies() const {
+std::unordered_set<std::string> Expression::Impl::dependencies() const
+{
 	std::unordered_set<std::string> deps_lst;
 	dependencies(deps_lst);
 	return deps_lst;
