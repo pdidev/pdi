@@ -168,6 +168,14 @@ void fill_default(const DefaultView& view, double base)
 	);
 }
 
+/// A copy of a view of the default memory space in host memory (through a dense view: the view may be padded)
+Kokkos::View<double**, Kokkos::LayoutRight, Kokkos::HostSpace> host_copy(const DefaultView& view)
+{
+	DefaultView dense("dense", view.extent(0), view.extent(1));
+	Kokkos::deep_copy(dense, view);
+	return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, dense);
+}
+
 class KokkosView: public ::PDI::PdiTest
 {
 protected:
@@ -260,10 +268,12 @@ TEST_F(KokkosView, WriteAccess)
 /// Padded views are arrays with unused elements, still in the same memory
 TEST_F(KokkosView, PaddedView)
 {
-	View2 field(Kokkos::view_alloc("padded", Kokkos::AllowPadding), 3, 5);
+	// Kokkos only pads the rows that are longer than half its alignment (8 doubles)
+	View2 field(Kokkos::view_alloc("padded", Kokkos::AllowPadding), 3, 10);
+	if (field.stride(0) == 10) GTEST_SKIP() << "This Kokkos backend does not pad the views";
 	for (size_t i = 0; i < 3; ++i) {
-		for (size_t j = 0; j < 5; ++j) {
-			field(i, j) = static_cast<double>(10 * i + j);
+		for (size_t j = 0; j < 10; ++j) {
+			field(i, j) = static_cast<double>(100 * i + j);
 		}
 	}
 	ASSERT_EQ(PDI_OK, PDI::kokkos::expose("field", field, PDI_OUT));
@@ -272,11 +282,12 @@ TEST_F(KokkosView, PaddedView)
 	auto&& seen = g_seen[0];
 	EXPECT_EQ(field.data(), seen.address);
 	EXPECT_EQ((std::vector<size_t>{3, field.stride(0)}), seen.sizes);
-	EXPECT_EQ((std::vector<size_t>{3, 5}), seen.subsizes);
-	ASSERT_EQ(15, seen.values.size());
+	EXPECT_LT(10, seen.sizes[1]);
+	EXPECT_EQ((std::vector<size_t>{3, 10}), seen.subsizes);
+	ASSERT_EQ(30, seen.values.size());
 	for (size_t i = 0; i < 3; ++i) {
-		for (size_t j = 0; j < 5; ++j) {
-			EXPECT_EQ(field(i, j), seen.values[i * 5 + j]);
+		for (size_t j = 0; j < 10; ++j) {
+			EXPECT_EQ(field(i, j), seen.values[i * 10 + j]);
 		}
 	}
 }
@@ -415,7 +426,7 @@ TEST_F(KokkosView, DefaultSpaceWrite)
 	EXPECT_EQ(1, field.use_count());
 
 	// (on a host backend this "copy" is the view itself)
-	auto host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, field);
+	auto host = host_copy(field);
 	for (size_t i = 0; i < 3; ++i) {
 		for (size_t j = 0; j < 4; ++j) {
 			EXPECT_EQ(PROBE_VALUE, host(i, j));
@@ -438,6 +449,43 @@ TEST_F(KokkosView, ForcedMirror)
 	}
 	for (size_t i = 0; i < 3; ++i) {
 		for (size_t j = 0; j < 4; ++j) {
+			EXPECT_EQ(PROBE_VALUE, field(i, j));
+		}
+	}
+	EXPECT_EQ(1, field.use_count());
+}
+
+/// The path for views the host can not access, forced on a padded host view: the host copy is dense, and written back
+TEST_F(KokkosView, ForcedMirrorOfPaddedView)
+{
+	View2 field(Kokkos::view_alloc("padded", Kokkos::AllowPadding), 3, 10);
+	if (field.stride(0) == 10) GTEST_SKIP() << "This Kokkos backend does not pad the views";
+	for (size_t i = 0; i < 3; ++i) {
+		for (size_t j = 0; j < 10; ++j) {
+			field(i, j) = static_cast<double>(100 * i + j);
+		}
+	}
+	{
+		PDI::kokkos::Shared_view<View2, true> shared("field", field, PDI_INOUT);
+		ASSERT_EQ(PDI_OK, shared.status());
+		ASSERT_EQ(1, g_seen.size());
+		auto&& seen = g_seen[0];
+		// what is shared is a dense copy of the view, not the view itself
+		EXPECT_NE(field.data(), seen.address);
+		EXPECT_EQ((std::vector<size_t>{3, 10}), seen.sizes);
+		EXPECT_EQ((std::vector<size_t>{3, 10}), seen.subsizes);
+		ASSERT_EQ(30, seen.values.size());
+		for (size_t i = 0; i < 3; ++i) {
+			for (size_t j = 0; j < 10; ++j) {
+				EXPECT_EQ(field(i, j), seen.values[i * 10 + j]);
+			}
+		}
+		EXPECT_TRUE(seen.writable);
+		EXPECT_EQ(PDI_OK, shared.reclaim());
+	}
+	// what the probe wrote is in the padded view
+	for (size_t i = 0; i < 3; ++i) {
+		for (size_t j = 0; j < 10; ++j) {
 			EXPECT_EQ(PROBE_VALUE, field(i, j));
 		}
 	}

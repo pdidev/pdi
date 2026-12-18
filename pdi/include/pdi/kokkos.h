@@ -50,6 +50,7 @@
 #include <string>
 #include <type_traits>
 #include <typeinfo>
+#include <utility>
 
 #include <Kokkos_Core.hpp>
 
@@ -119,6 +120,23 @@ const Accessor<ViewT>& accessor()
 	return instance;
 }
 
+/** A new dense (not padded) view in the memory space of a view, with its extents.
+ *
+ * It is built from the extents: Kokkos::create_mirror and the layout of a padded view keep the padding.
+ */
+template <class ViewT, std::size_t... Dims>
+auto make_dense(const ViewT& view, std::index_sequence<Dims...>)
+{
+	using Dense = Kokkos::View<typename ViewT::non_const_data_type, Kokkos::LayoutRight, typename ViewT::memory_space>;
+	return Dense(Kokkos::view_alloc(std::string{view.label()} + "_dense", Kokkos::WithoutInitializing), Kokkos::LayoutRight{view.extent(Dims)...});
+}
+
+template <class ViewT>
+auto make_dense(const ViewT& view)
+{
+	return make_dense(view, std::make_index_sequence<ViewT::rank()>{});
+}
+
 /// The type of the view actually shared with PDI: the view itself or, if mirrored, a host mirror
 template <class ViewT, bool Mirror>
 using shared_view_t
@@ -160,7 +178,14 @@ class Shared_view
 		if constexpr (Mirror) {
 			// copy to the host, even when only writing as the plugins might only overwrite a part
 			// (this is no copy at all, and returns the view itself, if the view is already in host space)
-			return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
+			if (view.span_is_contiguous()) {
+				return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
+			}
+			// A padded view can not be copied as it is to another memory space (Kokkos requires contiguous views):
+			// make it dense in its own memory space first, then copy the dense view to the host.
+			auto dense = detail::make_dense(view);
+			Kokkos::deep_copy(dense, view);
+			return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, dense);
 		} else {
 			// the work on the view must be finished before PDI accesses it, nothing is copied
 			Kokkos::fence("PDI: before sharing a view");
@@ -218,7 +243,16 @@ public:
 		m_handle.accessor->destroy(m_handle.object);
 		if constexpr (Mirror && !detail::const_elements_v<ViewT>) {
 			// Kokkos does not accept to copy a view onto itself
-			if ((m_access & PDI_IN) && m_view.data() != m_shared_view.data()) Kokkos::deep_copy(m_view, m_shared_view);
+			if ((m_access & PDI_IN) && m_view.data() != m_shared_view.data()) {
+				if (m_view.span_is_contiguous()) {
+					Kokkos::deep_copy(m_view, m_shared_view);
+				} else {
+					// the reverse of what is done to share a padded view: through a dense view in its memory space
+					auto dense = detail::make_dense(m_view);
+					Kokkos::deep_copy(dense, m_shared_view);
+					Kokkos::deep_copy(m_view, dense);
+				}
+			}
 		}
 		// do not keep the view (or its mirror) alive any longer than the sharing
 		m_shared_view = shared_view_type();
