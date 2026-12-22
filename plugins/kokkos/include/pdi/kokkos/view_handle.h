@@ -22,31 +22,33 @@
  * THE SOFTWARE.
  ******************************************************************************/
 
-#ifndef PDI_VIEW_DATATYPE_H_
-#define PDI_VIEW_DATATYPE_H_
+#ifndef PDI_KOKKOS_VIEW_HANDLE_H_
+#define PDI_KOKKOS_VIEW_HANDLE_H_
+
+/** \file pdi/kokkos/view_handle.h
+ * The interface between an application sharing a view (see pdi/kokkos.h) and the Kokkos plugin.
+ *
+ * It is header-only: the application provides the operations on its views, the plugin uses them
+ * to give plugins access to the content of the view, without knowing the type of the view.
+ */
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
-#include <optional>
 #include <string>
-#include <utility>
 
 #include <pdi/pdi_fwd.h>
-#include <pdi/datatype.h>
 
-namespace PDI {
+namespace PDI::kokkos {
 
-/** Type-erased operations on a "view": a handle to a multi-dimensional array
- * that is owned and described by the application (typically a Kokkos::View).
+/** Type-erased operations on a "view": a handle to a multi-dimensional array that is owned and
+ * described by the application (typically a Kokkos::View).
  *
- * PDI core knows nothing of the actual view type, the implementation is a
- * static object living in the application (see pdi/kokkos.h).
+ * The implementation is a static object living in the application (see pdi/kokkos.h).
  */
-class PDI_EXPORT View_accessor
+class View_accessor
 {
 public:
-	virtual ~View_accessor();
+	virtual ~View_accessor() = default;
 
 	/** A human readable name of the handled view type, for error messages
 	 */
@@ -93,12 +95,12 @@ public:
 	virtual void destroy(void* object) const = 0;
 };
 
-/** The content of a buffer typed as a View_datatype.
+/** The content of a buffer typed as `kokkos_view`.
  *
  * It is a handle: sharing it with PDI shares the view (and hence its content),
  * the data it points to is never copied.
  */
-struct PDI_EXPORT View_handle {
+struct View_handle {
 	/// A tag used to detect buffers that are not view handles
 	static constexpr std::uint64_t MAGIC = 0x5744495f50444956ULL;
 
@@ -122,87 +124,6 @@ struct PDI_EXPORT View_handle {
 	{}
 };
 
-/** A Datatype for a handle to a view.
- *
- * Like a Pointer_datatype, the buffer it describes only holds a reference to the
- * actual array. The shape of this array is only known once the data is
- * available, it is built by dereference(void*) as nested Array_datatype with
- * the strides of the view, no data is copied.
- *
- * When data is shared with this type, PDI replaces it by the dereferenced array
- * so that plugins never have to know about views.
- */
-class PDI_EXPORT View_datatype: public Datatype
-{
-	// Required to make_shared due to private ctor
-	struct Shared_enabler;
+} // namespace PDI::kokkos
 
-	/// Declared type of the elements, or null if not declared
-	Datatype_sptr m_subtype;
-
-	/// Declared rank, if any
-	std::optional<size_t> m_rank;
-
-	View_datatype(Datatype_sptr subtype, std::optional<size_t> rank, const Attributes_map& attributes);
-
-public:
-	/** Declared type of the elements
-	 *
-	 * \return the declared type of the elements, null if not declared
-	 */
-	Datatype_sptr subtype() const;
-
-	/** Declared rank
-	 *
-	 * \return the declared rank, if any
-	 */
-	std::optional<size_t> rank() const;
-
-	Datatype_sptr densify() const override;
-
-	Datatype_sptr evaluate(Context&) const override;
-
-	bool dense() const override;
-
-	size_t datasize() const override;
-
-	size_t buffersize() const override;
-
-	size_t alignment() const override;
-
-	bool simple() const override;
-
-	void* data_to_dense_copy(void* to, const void* from) const override;
-
-	void* data_from_dense_copy(void* to, const void* from) const override;
-
-	/** Access the content of the viewed array
-	 *
-	 * Checks the viewed array against the declared subtype and rank.
-	 * Only views that are laid out like C arrays (the last index is contiguous)
-	 * are supported.
-	 *
-	 * \param data the address of a View_handle
-	 * \return the address of the first element and the (array) type of the viewed content
-	 */
-	std::pair<void*, Datatype_sptr> dereference(void* data) const override;
-
-	void destroy_data(void* ptr) const override;
-
-	std::string debug_string() const override;
-
-	bool operator== (const Datatype&) const override;
-
-	/** Creates a new view datatype
-	 *
-	 * \param subtype the type of the elements, null to accept any
-	 * \param rank the number of dimensions, nothing to accept any
-	 * \param attributes attributes of the datatype, they are attached to the array it dereferences to
-	 */
-	static std::shared_ptr<View_datatype>
-	make(Datatype_sptr subtype = nullptr, std::optional<size_t> rank = std::nullopt, const Attributes_map& attributes = {});
-};
-
-} // namespace PDI
-
-#endif // PDI_VIEW_DATATYPE_H_
+#endif // PDI_KOKKOS_VIEW_HANDLE_H_

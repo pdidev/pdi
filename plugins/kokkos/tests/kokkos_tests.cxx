@@ -50,100 +50,10 @@
 #include <pdi/scalar_datatype.h>
 #include <pdi/testing.h>
 
+#include "probe_plugin.h"
+
 using testing::HasSubstr;
 
-namespace {
-
-/// What the probe plugin saw of a shared data
-struct Seen {
-	std::string name;
-
-	/// Address of the data
-	const void* address = nullptr;
-
-	/// Whether write access was available
-	bool writable = false;
-
-	/// size and subsize of each dimension of the array, outermost first
-	std::vector<size_t> sizes;
-	std::vector<size_t> subsizes;
-
-	/// Kind and size of the elements
-	PDI::Scalar_kind kind = PDI::Scalar_kind::UNKNOWN;
-	size_t element_size = 0;
-
-	/// The values of the used elements (in C order) if they are doubles
-	std::vector<double> values;
-};
-
-/// What the probe saw, in sharing order
-std::vector<Seen> g_seen;
-
-/// The value that the probe writes in writable data
-constexpr double PROBE_VALUE = 7.;
-
-/// A plugin that records the typed data it is notified of, and fills writable data with PROBE_VALUE
-struct kokkos_probe_plugin: PDI::Plugin {
-	static const char* pretty_name() { return "kokkos_probe"; }
-
-	kokkos_probe_plugin(PDI::Logger& logger, PDI::Context& ctx, PC_tree_t)
-		: PDI::Plugin{logger, ctx}
-	{
-		ctx.on_data([](const std::string& name, PDI::Ref ref) { probe(name, ref); });
-	}
-
-	static void probe(const std::string& name, PDI::Ref ref)
-	{
-		Seen seen;
-		seen.name = name;
-		PDI::Datatype_sptr type = ref.type();
-		while (auto&& array = std::dynamic_pointer_cast<const PDI::Array_datatype>(type)) {
-			seen.sizes.emplace_back(array->size());
-			seen.subsizes.emplace_back(array->subsize());
-			type = array->subtype();
-		}
-		auto&& scalar = std::dynamic_pointer_cast<const PDI::Scalar_datatype>(type);
-		if (!scalar) throw PDI::Type_error{"The probe expects arrays of scalars, got {}", ref.type()->debug_string()};
-		seen.kind = scalar->kind();
-		seen.element_size = scalar->datasize();
-
-		// visits the used elements in C order
-		auto visit = [&](auto&& func) {
-			std::vector<size_t> index(seen.sizes.size(), 0);
-			const size_t total = std::accumulate(seen.subsizes.begin(), seen.subsizes.end(), size_t{1}, std::multiplies<>{});
-			for (size_t n = 0; n < total; ++n) {
-				size_t offset = 0;
-				for (size_t d = 0; d < index.size(); ++d) {
-					offset = offset * seen.sizes[d] + index[d];
-				}
-				func(offset);
-				for (size_t d = index.size(); d-- > 0;) {
-					if (++index[d] < seen.subsizes[d]) break;
-					index[d] = 0;
-				}
-			}
-		};
-
-		if (PDI::Ref_r readable{ref}) {
-			seen.address = readable.get();
-			if (seen.kind == PDI::Scalar_kind::FLOAT && seen.element_size == sizeof(double)) {
-				visit([&](size_t offset) { seen.values.emplace_back(static_cast<const double*>(readable.get())[offset]); });
-			}
-		}
-		if (PDI::Ref_w writable{ref}) {
-			seen.address = writable.get();
-			seen.writable = true;
-			if (seen.kind == PDI::Scalar_kind::FLOAT && seen.element_size == sizeof(double)) {
-				visit([&](size_t offset) { static_cast<double*>(writable.get())[offset] = PROBE_VALUE; });
-			}
-		}
-		g_seen.emplace_back(std::move(seen));
-	}
-};
-
-} // namespace
-
-PDI_PLUGIN(kokkos_probe)
 
 /// A view in the default memory space: device memory with a GPU backend, host memory otherwise
 using DefaultView = Kokkos::View<double**, Kokkos::LayoutRight>;
@@ -197,6 +107,7 @@ data:
   wrong_rank: { type: kokkos_view, subtype: double, rank: 3 }
   wrong_type: { type: kokkos_view, subtype: float, rank: 2 }
 plugins:
+  kokkos:
   kokkos_probe:
 )=="));
 	}

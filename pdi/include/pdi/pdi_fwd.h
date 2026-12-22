@@ -61,10 +61,6 @@ class Pointer_datatype;
     */
 class Record_datatype;
 
-/** View (handle to an application-owned multi-dimensional array) datatype derived from Datatype
-    */
-class View_datatype;
-
 /** Scalar datatype derived from Datatype
     */
 class Scalar_datatype;

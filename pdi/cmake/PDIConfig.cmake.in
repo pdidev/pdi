@@ -59,7 +59,8 @@ endif()
 
 
 # by default, if no component is specified, look for all but only require C
-# (kokkos is not part of the default, it needs Kokkos to be found: it has to be requested explicitly)
+# (kokkos is not part of the default, it is provided by the Kokkos plugin and needs Kokkos to be found:
+# it has to be requested explicitly)
 
 set(_PDI_FIND_OPTIONAL_QUIETLY "${PDI_FIND_QUIETLY}")
 if("xx" STREQUAL "x${PDI_FIND_COMPONENTS}x")
@@ -202,7 +203,8 @@ if(TARGET PDI::PDI_pysupport)
 	find_dependency(pybind11 "@PDI_REQUIRED_PYBIND11_VERSION@")
 endif()
 if(TARGET PDI::PDI_kokkos)
-	find_dependency(Kokkos "@PDI_REQUIRED_KOKKOS_VERSION@")
+	# the target is provided by the Kokkos plugin, that checks the version of Kokkos it needs
+	find_dependency(Kokkos)
 endif()
 if(TARGET PDI::PDI_f90)
 	find_dependency(paraconf "@PDI_REQUIRED_PARACONF_VERSION@" COMPONENTS C f90)

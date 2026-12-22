@@ -28,16 +28,19 @@
 /** \file pdi/kokkos.h
  * Header-only support to share Kokkos::View with PDI.
  *
- * Share a view with `PDI::kokkos::share` (or `expose`) and declare it in the specification tree:
+ * Share a view with `PDI::kokkos::share` (or `expose`) and declare it in the specification tree,
+ * with the `kokkos` plugin that provides the `kokkos_view` datatype:
  * \code{.yaml}
  * data:
  *   temperature: { type: kokkos_view, subtype: double, rank: 2 } # subtype and rank are optional
+ * plugins:
+ *   kokkos:
  * \endcode
  *
  * PDI then holds a reference to the view, not a copy of its content: plugins access the memory of the
  * view as a plain array.
  *
- * - This requires the Kokkos headers (and C++20, as Kokkos 5 does), PDI itself does not depend on Kokkos.
+ * - This requires the Kokkos headers (and C++20, as Kokkos 5 does), PDI and its Kokkos plugin do not depend on Kokkos.
  * - Only views laid out as C arrays are supported for now: LayoutRight (or any layout for rank 0 and 1).
  * - Views in memory that the host can not access are copied to (`PDI_OUT`) and from (`PDI_IN`) a host mirror.
  * - Views must be destroyed before `Kokkos::finalize()`: call `PDI_finalize()` first, PDI may hold references
@@ -57,7 +60,7 @@
 #include <pdi.h>
 #include <pdi/error.h>
 #include <pdi/scalar_datatype.h>
-#include <pdi/view_datatype.h>
+#include <pdi/kokkos/view_handle.h>
 
 namespace PDI::kokkos {
 

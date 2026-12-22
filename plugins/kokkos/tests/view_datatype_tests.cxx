@@ -22,21 +22,33 @@
  * THE SOFTWARE.
  ******************************************************************************/
 
-#include <memory>
+/* Tests of the `kokkos_view` datatype with a fake view: no Kokkos is needed.
+ *
+ * What the plugins see is checked with a probe plugin. The Kokkos plugin is compiled in the test executable.
+ */
+
+#include <cstdint>
+#include <string>
 #include <vector>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <pdi.h>
 #include <pdi/array_datatype.h>
-#include <pdi/data_descriptor.h>
 #include <pdi/error.h>
-#include <pdi/paraconf_wrapper.h>
 #include <pdi/scalar_datatype.h>
-#include <pdi/view_datatype.h>
+#include <pdi/testing.h>
 
-#include "data_store.h"
+#include <pdi/kokkos/view_handle.h>
 
-using namespace PDI;
+#include "probe_plugin.h"
+#include "view_datatype.h"
+
+using PDI::kokkos::View_accessor;
+using PDI::kokkos::View_datatype;
+using PDI::kokkos::View_handle;
+using testing::HasSubstr;
 
 namespace {
 
@@ -66,7 +78,7 @@ public:
 
 	size_t rank() const override { return m_rank; }
 
-	Datatype_sptr element_type() const override { return Scalar_datatype::make(Scalar_kind::FLOAT, m_element_size); }
+	PDI::Datatype_sptr element_type() const override { return PDI::Scalar_datatype::make(PDI::Scalar_kind::FLOAT, m_element_size); }
 
 	bool host_accessible() const override { return m_host; }
 
@@ -99,16 +111,20 @@ Fake_view* make_view(double* data, std::vector<size_t> extents, std::vector<size
 
 } // namespace
 
-struct ViewDatatypeTest: public ::testing::Test {
+class ViewDatatype: public ::PDI::PdiTest
+{
+protected:
 	/// storage of 2 rows of 4 doubles
 	double storage[8] = {0, 1, 2, 3, 10, 11, 12, 13};
 
-	/// a view of the first 3 columns of each row
 	Fake_accessor accessor;
 
-	PDI::Paraconf_wrapper fw;
-
-	Data_store data_store{PC_parse_string(R"==(
+	void SetUp() override
+	{
+		g_live_views = 0;
+		g_seen.clear();
+		InitPdi(PC_parse_string(R"==(
+logging: trace
 metadata:
   meta_view: { type: kokkos_view, subtype: double, rank: 2 }
 data:
@@ -116,11 +132,17 @@ data:
   untyped_view: kokkos_view
   rank3_view: { type: kokkos_view, subtype: double, rank: 3 }
   int_view: { type: kokkos_view, subtype: int, rank: 2 }
-)==")};
+plugins:
+  kokkos:
+  kokkos_probe:
+)=="));
+	}
 
-	void SetUp() override { g_live_views = 0; }
-
-	void TearDown() override { EXPECT_EQ(0, g_live_views) << "leaked views"; }
+	void TearDown() override
+	{
+		FinalizePdi();
+		EXPECT_EQ(0, g_live_views) << "leaked views";
+	}
 
 	/// the handle for a padded 2x3 view on `storage`
 	View_handle padded_handle() { return View_handle{accessor, make_view(storage, {2, 3}, {4, 1})}; }
@@ -129,179 +151,186 @@ data:
 };
 
 /// The shared data is the array behind the view, at the same address, and nothing is copied
-TEST_F(ViewDatatypeTest, ShareUnwrapsToArray)
+TEST_F(ViewDatatype, ShareUnwrapsToArray)
 {
 	View_handle handle = padded_handle();
-	data_store["typed_view"].share(&handle, true, false);
+	ASSERT_EQ(PDI_OK, PDI_share("typed_view", &handle, PDI_OUT));
 
-	Ref_r ref = data_store["typed_view"].ref();
-	EXPECT_EQ(storage, ref.get());
+	ASSERT_EQ(1, g_seen.size());
+	auto&& seen = g_seen[0];
+	EXPECT_EQ(storage, seen.address);
+	EXPECT_EQ((std::vector<size_t>{2, 4}), seen.sizes);
+	EXPECT_EQ((std::vector<size_t>{2, 3}), seen.subsizes);
+	EXPECT_EQ(PDI::Scalar_kind::FLOAT, seen.kind);
+	EXPECT_EQ((std::vector<double>{0, 1, 2, 10, 11, 12}), seen.values);
 	EXPECT_EQ(1, g_live_views);
 
-	auto&& outer = std::dynamic_pointer_cast<const Array_datatype>(ref.type());
-	ASSERT_TRUE(outer);
-	EXPECT_EQ(2, outer->size());
-	EXPECT_EQ(2, outer->subsize());
-	auto&& inner = std::dynamic_pointer_cast<const Array_datatype>(outer->subtype());
-	ASSERT_TRUE(inner);
-	EXPECT_EQ(4, inner->size());
-	EXPECT_EQ(3, inner->subsize());
-	EXPECT_EQ(0, inner->start());
-	EXPECT_EQ(Scalar_kind::FLOAT, std::dynamic_pointer_cast<const Scalar_datatype>(inner->subtype())->kind());
+	// accessing the data gives the address of the content, not the one of the handle
+	void* accessed = nullptr;
+	ASSERT_EQ(PDI_OK, PDI_access("typed_view", &accessed, PDI_IN));
+	EXPECT_EQ(storage, accessed);
+	ASSERT_EQ(PDI_OK, PDI_release("typed_view"));
 
-	// subaccess goes through the unwrapped array
-	EXPECT_EQ(12., *static_cast<const double*>(Ref_r{ref[1][2]}.get()));
-
-	data_store["typed_view"].reclaim();
+	ASSERT_EQ(PDI_OK, PDI_reclaim("typed_view"));
 	// the handle is still ours: reclaiming does not destroy it
 	EXPECT_EQ(1, g_live_views);
 	destroy(handle);
 }
 
 /// A write only share (PDI_IN) works: the access rights are on the content, not on the handle
-TEST_F(ViewDatatypeTest, WriteOnlyShare)
+TEST_F(ViewDatatype, WriteOnlyShare)
 {
 	View_handle handle = padded_handle();
-	data_store["typed_view"].share(&handle, false, true);
+	ASSERT_EQ(PDI_OK, PDI_share("typed_view", &handle, PDI_IN));
 
-	Ref_w ref = data_store["typed_view"].ref();
-	ASSERT_TRUE(ref);
-	EXPECT_EQ(storage, ref.get());
-	static_cast<double*>(ref.get())[5] = 42;
-	EXPECT_FALSE(Ref_r{data_store["typed_view"].ref()});
-
-	data_store["typed_view"].reclaim();
-	EXPECT_EQ(42., storage[5]);
+	ASSERT_EQ(1, g_seen.size());
+	EXPECT_TRUE(g_seen[0].writable);
+	EXPECT_EQ(storage, g_seen[0].address);
+	ASSERT_EQ(PDI_OK, PDI_reclaim("typed_view"));
+	// the probe wrote in the used elements, and only in them
+	EXPECT_EQ(PROBE_VALUE, storage[0]);
+	EXPECT_EQ(PROBE_VALUE, storage[2]);
+	EXPECT_EQ(3., storage[3]);
+	EXPECT_EQ(PROBE_VALUE, storage[6]);
 	destroy(handle);
 }
 
 /// The declaration may omit the subtype and the rank
-TEST_F(ViewDatatypeTest, UndeclaredSubtypeAndRank)
+TEST_F(ViewDatatype, UndeclaredSubtypeAndRank)
 {
 	View_handle handle = padded_handle();
-	data_store["untyped_view"].share(&handle, true, false);
-	EXPECT_EQ(storage, Ref_r{data_store["untyped_view"].ref()}.get());
-	data_store["untyped_view"].reclaim();
+	ASSERT_EQ(PDI_OK, PDI_share("untyped_view", &handle, PDI_OUT));
+	ASSERT_EQ(1, g_seen.size());
+	EXPECT_EQ(storage, g_seen[0].address);
+	ASSERT_EQ(PDI_OK, PDI_reclaim("untyped_view"));
 	destroy(handle);
 }
 
 /// Contiguous views are plain (non padded) arrays
-TEST_F(ViewDatatypeTest, ContiguousView)
+TEST_F(ViewDatatype, ContiguousView)
 {
 	View_handle handle{accessor, make_view(storage, {2, 4}, {4, 1})};
-	data_store["typed_view"].share(&handle, true, false);
-	Ref_r ref = data_store["typed_view"].ref();
-	EXPECT_TRUE(ref.type()->dense());
-	EXPECT_EQ(8 * sizeof(double), ref.type()->buffersize());
-	data_store["typed_view"].reclaim();
+	ASSERT_EQ(PDI_OK, PDI_share("typed_view", &handle, PDI_OUT));
+	ASSERT_EQ(1, g_seen.size());
+	EXPECT_EQ((std::vector<size_t>{2, 4}), g_seen[0].sizes);
+	EXPECT_EQ((std::vector<size_t>{2, 4}), g_seen[0].subsizes);
+	ASSERT_EQ(PDI_OK, PDI_reclaim("typed_view"));
 	destroy(handle);
 }
 
-/// Mismatches with the declaration are errors, and leave the descriptor empty
-TEST_F(ViewDatatypeTest, DeclarationMismatch)
+/// Mismatches with the declaration are errors, and nothing is shared
+TEST_F(ViewDatatype, DeclarationMismatch)
 {
 	View_handle handle = padded_handle();
-	EXPECT_THROW(data_store["rank3_view"].share(&handle, true, false), Type_error);
-	EXPECT_TRUE(data_store["rank3_view"].empty());
-	EXPECT_THROW(data_store["int_view"].share(&handle, true, false), Type_error);
-	EXPECT_TRUE(data_store["int_view"].empty());
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("Rank of the shared view"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("rank3_view", &handle, PDI_OUT));
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("differ from the declared subtype"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("int_view", &handle, PDI_OUT));
+	EXPECT_TRUE(g_seen.empty());
 	destroy(handle);
 }
 
 /// Views that the host can not access are rejected with an explicit error
-TEST_F(ViewDatatypeTest, DeviceViewRejected)
+TEST_F(ViewDatatype, DeviceViewRejected)
 {
 	Fake_accessor device_accessor{false};
 	View_handle handle{device_accessor, make_view(storage, {2, 3}, {4, 1})};
-	EXPECT_THROW(data_store["typed_view"].share(&handle, true, false), Type_error);
-	EXPECT_TRUE(data_store["typed_view"].empty());
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("not accessible from the host"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &handle, PDI_OUT));
+	EXPECT_TRUE(g_seen.empty());
 	destroy(handle);
 }
 
 /// Layouts that are not C arrays are rejected
-TEST_F(ViewDatatypeTest, UnsupportedStrides)
+TEST_F(ViewDatatype, UnsupportedStrides)
 {
+	EXPECT_CALL(*this, PdiError(testing::_, testing::_)).Times(4);
 	// last dimension not contiguous
 	View_handle strided{accessor, make_view(storage, {2, 2}, {4, 2})};
-	EXPECT_THROW(data_store["typed_view"].share(&strided, true, false), Type_error);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &strided, PDI_OUT));
 	destroy(strided);
 	// column major
 	View_handle left{accessor, make_view(storage, {2, 3}, {1, 2})};
-	EXPECT_THROW(data_store["typed_view"].share(&left, true, false), Type_error);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &left, PDI_OUT));
 	destroy(left);
 	// stride not a multiple of the inner one
 	View_handle odd{accessor, make_view(storage, {2, 2}, {3, 2})};
-	EXPECT_THROW(data_store["typed_view"].share(&odd, true, false), Type_error);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &odd, PDI_OUT));
 	destroy(odd);
 	// degenerate strides do not divide by zero
 	View_handle zero{accessor, make_view(storage, {2, 2}, {0, 1})};
-	EXPECT_THROW(data_store["typed_view"].share(&zero, true, false), Type_error);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &zero, PDI_OUT));
 	destroy(zero);
+	EXPECT_TRUE(g_seen.empty());
 }
 
 /// A null stride in the middle of the dimensions is an error, not a division by zero
-TEST_F(ViewDatatypeTest, NullStride)
+TEST_F(ViewDatatype, NullStride)
 {
 	Fake_accessor rank3_accessor;
 	rank3_accessor.m_rank = 3;
-	View_handle handle{rank3_accessor, make_view(storage, {2, 2, 2}, {4, 0, 1})};
-	EXPECT_THROW(data_store["untyped_view"].share(&handle, true, false), Type_error);
+	// the dimensions are checked from the last one, an empty last dimension lets the check of the middle one happen
+	View_handle handle{rank3_accessor, make_view(storage, {2, 2, 0}, {4, 0, 1})};
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("null stride"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("untyped_view", &handle, PDI_OUT));
 	destroy(handle);
 }
 
 /// Empty views and buffers that are not view handles are errors
-TEST_F(ViewDatatypeTest, InvalidHandles)
+TEST_F(ViewDatatype, InvalidHandles)
 {
 	View_handle empty{accessor, make_view(nullptr, {0, 0}, {0, 1})};
-	EXPECT_THROW(data_store["typed_view"].share(&empty, true, false), Error);
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("empty view"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", &empty, PDI_OUT));
 	destroy(empty);
 
 	double not_a_handle[sizeof(View_handle) / sizeof(double) + 1] = {};
-	EXPECT_THROW(data_store["typed_view"].share(not_a_handle, true, false), Type_error);
-	EXPECT_TRUE(data_store["typed_view"].empty());
+	EXPECT_CALL(*this, PdiError(testing::_, HasSubstr("Invalid view handle"))).Times(1);
+	EXPECT_NE(PDI_OK, PDI_share("typed_view", not_a_handle, PDI_OUT));
+	EXPECT_TRUE(g_seen.empty());
 }
 
 /// Metadata are snapshots: reclaiming copies the content of the view
-TEST_F(ViewDatatypeTest, MetadataIsASnapshot)
+TEST_F(ViewDatatype, MetadataIsASnapshot)
 {
 	View_handle handle = padded_handle();
-	data_store["meta_view"].share(&handle, true, false);
-	EXPECT_EQ(storage, Ref_r{data_store["meta_view"].ref()}.get());
-	data_store["meta_view"].reclaim();
+	ASSERT_EQ(PDI_OK, PDI_share("meta_view", &handle, PDI_OUT));
+	ASSERT_EQ(PDI_OK, PDI_reclaim("meta_view"));
 
 	// the view is modified after the reclaim, the metadata keeps the old value
 	storage[0] = -1;
 	storage[6] = -2;
-	Ref_r snapshot = data_store["meta_view"].ref();
-	EXPECT_NE(storage, snapshot.get());
-	auto&& outer = std::dynamic_pointer_cast<const Array_datatype>(snapshot.type());
-	ASSERT_TRUE(outer);
-	EXPECT_EQ(2, outer->size());
-	EXPECT_EQ(3, std::dynamic_pointer_cast<const Array_datatype>(outer->subtype())->size());
-	EXPECT_EQ(0., *static_cast<const double*>(Ref_r{snapshot[0][0]}.get()));
-	EXPECT_EQ(12., *static_cast<const double*>(Ref_r{snapshot[1][2]}.get()));
+	void* snapshot = nullptr;
+	ASSERT_EQ(PDI_OK, PDI_access("meta_view", &snapshot, PDI_IN));
+	EXPECT_NE(storage, snapshot);
+	// the copy is dense: 2 rows of the 3 used elements
+	EXPECT_EQ((std::vector<double>{0, 1, 2, 10, 11, 12}), std::vector<double>(static_cast<double*>(snapshot), static_cast<double*>(snapshot) + 6));
+	ASSERT_EQ(PDI_OK, PDI_release("meta_view"));
 	destroy(handle);
 }
 
-/// The datatype of the handle itself, as built from the specification tree
-TEST_F(ViewDatatypeTest, HandleDatatype)
+/// The datatype of the handle itself
+TEST(ViewDatatypeClass, HandleDatatype)
 {
-	auto&& type = std::dynamic_pointer_cast<const View_datatype>(data_store["typed_view"].default_type()->evaluate(data_store));
-	ASSERT_TRUE(type);
+	auto&& type = View_datatype::make(PDI::Scalar_datatype::make(PDI::Scalar_kind::FLOAT, sizeof(double)), 2);
 	EXPECT_EQ(2, *type->rank());
 	EXPECT_FALSE(type->simple());
+	EXPECT_TRUE(type->unwrap_on_share());
 	EXPECT_EQ(sizeof(View_handle), type->buffersize());
 	EXPECT_EQ(alignof(View_handle), type->alignment());
-	EXPECT_EQ(*type, *View_datatype::make(Scalar_datatype::make(Scalar_kind::FLOAT, sizeof(double)), 2));
-	EXPECT_NE(*type, *View_datatype::make(Scalar_datatype::make(Scalar_kind::FLOAT, sizeof(double)), 3));
-	EXPECT_NE(*type, *Scalar_datatype::make(Scalar_kind::FLOAT, sizeof(double)));
+	EXPECT_EQ(*type, *View_datatype::make(PDI::Scalar_datatype::make(PDI::Scalar_kind::FLOAT, sizeof(double)), 2));
+	EXPECT_NE(*type, *View_datatype::make(PDI::Scalar_datatype::make(PDI::Scalar_kind::FLOAT, sizeof(double)), 3));
+	EXPECT_NE(*type, *PDI::Scalar_datatype::make(PDI::Scalar_kind::FLOAT, sizeof(double)));
 }
 
 /// Copying a handle shares the view (refcount like), destroying it releases it
-TEST_F(ViewDatatypeTest, HandleCopy)
+TEST(ViewDatatypeClass, HandleCopy)
 {
+	g_live_views = 0;
+	double storage[8] = {};
+	Fake_accessor accessor;
 	auto&& type = View_datatype::make();
-	View_handle handle = padded_handle();
+	View_handle handle{accessor, make_view(storage, {2, 3}, {4, 1})};
 	alignas(View_handle) unsigned char buffer[sizeof(View_handle)];
 	type->data_to_dense_copy(buffer, &handle);
 	EXPECT_EQ(2, g_live_views);
@@ -310,5 +339,6 @@ TEST_F(ViewDatatypeTest, HandleCopy)
 	EXPECT_EQ(storage, copy.accessor->data(copy.object));
 	type->destroy_data(buffer);
 	EXPECT_EQ(1, g_live_views);
-	destroy(handle);
+	accessor.destroy(handle.object);
+	EXPECT_EQ(0, g_live_views);
 }

@@ -156,7 +156,7 @@ endif("${BUILD_FORTRAN}")
 add_subdirectory("compatibility_tests/")
 
 # Kokkos views written and read by the plugin
-if("${BUILD_KOKKOS}")
+if("${BUILD_KOKKOS_PLUGIN}")
 	# its own main initializes Kokkos, PDI must be finalized before Kokkos (views are held by PDI)
 	add_executable(decl_hdf5_kokkos_tests decl_hdf5_kokkos_tests.cxx)
 	target_link_libraries(decl_hdf5_kokkos_tests PDI::PDI_kokkos GTest::gmock GTest::gtest ${HDF5_DEPS})

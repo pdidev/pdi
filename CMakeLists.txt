@@ -94,7 +94,7 @@ option(BUILD_DECL_NETCDF_PLUGIN "Build Decl'NetCDF plug-in" ON)
 option(BUILD_FORTRAN            "Build with Fortran support" ON)
 option(BUILD_HDF5_PARALLEL      "Build Decl'HDF5 in parallel mode" ON)
 option(BUILD_JSON_PLUGIN        "Build JSON plugin" OFF)
-option(BUILD_KOKKOS             "Build with Kokkos support (kokkos_view datatype), requires Kokkos 5+ and C++20" OFF)
+option(BUILD_KOKKOS_PLUGIN      "Build Kokkos plug-in" OFF)
 option(BUILD_MPI_PLUGIN         "Build MPI plug-in" ON)
 option(BUILD_NETCDF_PARALLEL    "Build Decl'NetCDF in parallel mode" ON)
 option(BUILD_PYCALL_PLUGIN      "Build Pycall plug-in" "${BUILD_UNSTABLE}")
@@ -498,10 +498,22 @@ sbuild_add_module(MPI_PLUGIN
 )
 
 
+sbuild_add_module(KOKKOS_PLUGIN
+	ENABLE_BUILD_FLAG BUILD_KOKKOS_PLUGIN
+	SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugins/kokkos"
+	DEPENDS PDI
+	SUBSTEPS test
+)
+
+set(DECL_HDF5_PLUGIN_DEPENDS_LIST PDI HDF5)
+if("${BUILD_KOKKOS_PLUGIN}")
+	# its tests use the Kokkos plugin
+	list(APPEND DECL_HDF5_PLUGIN_DEPENDS_LIST KOKKOS_PLUGIN)
+endif()
 sbuild_add_module(DECL_HDF5_PLUGIN
 	ENABLE_BUILD_FLAG BUILD_DECL_HDF5_PLUGIN
 	SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugins/decl_hdf5"
-	DEPENDS PDI HDF5
+	DEPENDS ${DECL_HDF5_PLUGIN_DEPENDS_LIST}
 	SUBSTEPS test
 )
 

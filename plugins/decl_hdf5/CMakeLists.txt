@@ -41,7 +41,7 @@ option(BUILD_BENCHMARKING  "Build PDI benchmarks" ON)
 option(BUILD_FORTRAN       "Enable Fortran support" ON)
 option(BUILD_HDF5_PARALLEL "Enable HDF5 parallel build" ON)
 option(ENABLE_BENCHMARKING "Activate benchmarks in the test suite" OFF)
-option(BUILD_KOKKOS        "Build the tests with Kokkos views (requires PDI built with Kokkos support)" OFF)
+option(BUILD_KOKKOS_PLUGIN "Build the tests with Kokkos views (requires the Kokkos plugin of PDI)" OFF)
 
 include(CTest)
 
@@ -50,7 +50,7 @@ if("${BUILD_TESTING}" AND "${BUILD_FORTRAN}")
 	set(PDI_COMPONENTS f90)
 endif()
 
-if("${BUILD_TESTING}" AND "${BUILD_KOKKOS}")
+if("${BUILD_TESTING}" AND "${BUILD_KOKKOS_PLUGIN}")
 	list(APPEND PDI_COMPONENTS kokkos)
 endif()
 

@@ -56,7 +56,6 @@ option(BUILD_DOCUMENTATION "Build documentation" ON)
 option(BUILD_TESTING       "Build tests" ON)
 option(BUILD_FORTRAN       "Enable Fortran support" ON)
 option(BUILD_PYTHON        "Enable Python support" "${BUILD_UNSTABLE}")
-option(BUILD_KOKKOS        "Enable Kokkos support (share Kokkos::View with the kokkos_view datatype)" OFF)
 
 
 # Language support
@@ -102,10 +101,6 @@ if("${BUILD_PYTHON}")
 	set(PYBIND11_PYTHON_VERSION "${Python3_VERSION}" CACHE STRING "Python version to use for compiling modules" FORCE)
 	set(PDI_REQUIRED_PYBIND11_VERSION 2.9) # used in PDIConfig too
 	find_package(pybind11 "${PDI_REQUIRED_PYBIND11_VERSION}" REQUIRED)
-endif()
-if("${BUILD_KOKKOS}")
-	set(PDI_REQUIRED_KOKKOS_VERSION 5.0) # used in PDIConfig too, tested with 5.2 and 5.3
-	find_package(Kokkos "${PDI_REQUIRED_KOKKOS_VERSION}" REQUIRED) # must match PDIConfig.cmake.in
 endif()
 if("${BUILD_FORTRAN}" OR "${BUILD_DOCUMENTATION}")
 	add_subdirectory("../vendor/zpp-1.1.2/" "zpp")
@@ -161,7 +156,6 @@ set(PDI_C_SRC
 		src/scalar_datatype.cxx
 		src/string_tools.cxx
 		src/tuple_datatype.cxx
-		src/view_datatype.cxx
 )
 add_library(PDI_C SHARED ${PDI_C_SRC})
 generate_export_header(PDI_C BASE_NAME pdi EXPORT_FILE_NAME pdi/export.h)
@@ -218,20 +212,6 @@ install(DIRECTORY "${PDI_SOURCE_DIR}/include/pdi"
 		FILES_MATCHING PATTERN *.h PATTERN python/*.h EXCLUDE
 )
 install(EXPORT PDI_plugins_EXPORT NAMESPACE "PDI::" DESTINATION "${INSTALL_PDICMAKEDIR}" FILE "PDI_plugins.cmake")
-
-
-# Kokkos support library: header-only, the Kokkos side (pdi/kokkos.h) is compiled in the application, PDI itself does not use Kokkos
-
-if("${BUILD_KOKKOS}")
-	add_library(PDI_kokkos INTERFACE)
-	target_link_libraries(PDI_kokkos INTERFACE PDI::PDI_plugins Kokkos::kokkos)
-	target_compile_features(PDI_kokkos INTERFACE cxx_std_20)
-	add_library(PDI::PDI_kokkos ALIAS PDI_kokkos)
-	install(TARGETS PDI_kokkos EXPORT PDI_kokkos_EXPORT
-			INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-	)
-	install(EXPORT PDI_kokkos_EXPORT NAMESPACE "PDI::" DESTINATION "${INSTALL_PDICMAKEDIR}" FILE "PDI_kokkos.cmake")
-endif()
 
 
 # pdirun

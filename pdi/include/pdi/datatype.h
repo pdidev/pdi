@@ -195,6 +195,18 @@ public:
 	 * \return the datatype yaml representation as a string
 	 */
 	virtual std::string debug_string() const = 0;
+
+	/** Tells whether data of this type is replaced by what it gives access to when it is shared
+	 *
+	 * This is for types of handles (see dereference) that applications share but that plugins
+	 * should not have to know about, for example a handle to an array owned by the application.
+	 * When such data is shared with a Data_descriptor, the content it gives access to is shared instead,
+	 * in the same buffer so that the handle remains alive as long as its content is referenced.
+	 * It is false for pointers: sharing a pointer shares the pointer.
+	 *
+	 * \return true if the content behind the data is shared instead of the data
+	 */
+	virtual bool unwrap_on_share() const;
 };
 
 } // namespace PDI

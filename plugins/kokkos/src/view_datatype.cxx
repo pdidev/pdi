@@ -22,8 +22,6 @@
  * THE SOFTWARE.
  ******************************************************************************/
 
-#include "config.h"
-
 #include <cstring>
 #include <memory>
 #include <new>
@@ -33,9 +31,9 @@
 #include "pdi/array_datatype.h"
 #include "pdi/error.h"
 
-#include "pdi/view_datatype.h"
+#include "view_datatype.h"
 
-namespace PDI {
+namespace PDI::kokkos {
 
 using std::endl;
 using std::make_shared;
@@ -44,8 +42,6 @@ using std::shared_ptr;
 using std::static_pointer_cast;
 using std::string;
 using std::stringstream;
-
-View_accessor::~View_accessor() = default;
 
 namespace {
 
@@ -104,6 +100,11 @@ size_t View_datatype::buffersize() const
 size_t View_datatype::alignment() const
 {
 	return alignof(View_handle);
+}
+
+bool View_datatype::unwrap_on_share() const
+{
+	return true;
 }
 
 bool View_datatype::simple() const
@@ -244,4 +245,4 @@ shared_ptr<View_datatype> View_datatype::make(Datatype_sptr subtype, std::option
 	return make_shared<Shared_enabler>(std::move(subtype), rank, attributes);
 }
 
-} // namespace PDI
+} // namespace PDI::kokkos

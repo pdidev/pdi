@@ -29,6 +29,8 @@
  *   ghost cells, only its interior is written (memory_selection).
  * - PaddedView checks that the padding of a view does not end up in the file.
  *
+ * (The Kokkos plugin provides the `kokkos_view` datatype.)
+ *
  * The views are in the default memory space: in device memory with a GPU backend, where they go through a host mirror.
  */
 
@@ -161,6 +163,7 @@ metadata:
 data:
   field: { type: kokkos_view, subtype: double, rank: 2 }
 plugins:
+  kokkos:
   decl_hdf5:
     - file: decl_hdf5_kokkos_blocks.h5
       collision_policy: write_into
@@ -241,6 +244,7 @@ data:
   global: { type: kokkos_view, subtype: double, rank: 2 }
   field: { type: kokkos_view, subtype: double, rank: 2 }
 plugins:
+  kokkos:
   decl_hdf5:
     - file: decl_hdf5_kokkos_read.h5
       on_event: write
@@ -300,6 +304,7 @@ logging: trace
 data:
   field: { type: kokkos_view, subtype: double, rank: 2 }
 plugins:
+  kokkos:
   decl_hdf5:
     - file: decl_hdf5_kokkos_padded.h5
       on_event: write
@@ -356,6 +361,7 @@ logging: trace
 data:
   field: { type: kokkos_view, subtype: double, rank: 2 }
 plugins:
+  kokkos:
   decl_hdf5:
     - file: decl_hdf5_kokkos_mirror.h5
       on_event: write
