@@ -59,8 +59,8 @@
 
 #include <pdi.h>
 #include <pdi/error.h>
-#include <pdi/scalar_datatype.h>
 #include <pdi/kokkos/view_handle.h>
+#include <pdi/scalar_datatype.h>
 
 namespace PDI::kokkos {
 

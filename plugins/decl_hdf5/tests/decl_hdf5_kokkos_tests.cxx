@@ -54,8 +54,8 @@ namespace {
 
 using Field = Kokkos::View<double**, Kokkos::LayoutRight>;
 
-constexpr int NI = 5;  // block size, fastest dimension
-constexpr int NJ = 4;  // block size
+constexpr int NI = 5; // block size, fastest dimension
+constexpr int NJ = 4; // block size
 constexpr int HALO = 1; // ghost cells on each side
 constexpr double GHOST = -1.;
 

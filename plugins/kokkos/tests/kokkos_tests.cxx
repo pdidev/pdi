@@ -410,7 +410,7 @@ TEST(KokkosBackend, Report)
 	std::string execution_space = Kokkos::DefaultExecutionSpace::name();
 	std::string memory_space = DefaultView::memory_space::name();
 	std::cout << "[ BACKEND  ] default execution space: " << execution_space << ", default memory space: " << memory_space
-	          << (DEFAULT_IS_HOST ? " (host accessible)" : " (not host accessible: views are mirrored)") << std::endl;
+			  << (DEFAULT_IS_HOST ? " (host accessible)" : " (not host accessible: views are mirrored)") << std::endl;
 	RecordProperty("execution_space", execution_space);
 	RecordProperty("memory_space", memory_space);
 	if (const char* expected = std::getenv("PDI_KOKKOS_TEST_EXPECT")) {
