@@ -44,6 +44,7 @@ using PDI::Spectree_error;
 using PDI::to_long;
 using PDI::Type_error;
 using PDI::Value_error;
+using PDI::Impl_error;
 
 // Same logic as in scalar_datatype.cxx
 namespace {
@@ -74,7 +75,7 @@ class veloc_plugin: public Plugin
 	{
 		if (not_in_veloc_comm) return false;
 		if (!m_veloc_initialized) {
-			throw Impl_error{"VeloC is not initialized: the communicator has not been shared yet"};
+			throw Impl_error{"VeloC is not initialized: the communicator has not been exposed yet"};
 		}
 		return true;
 	}
@@ -137,25 +138,21 @@ public:
 		, m_cp_counter{0}
 		, m_partial_counter{0}
 	{
-		// if a comm was defined, initialize VeloC when the comm is shared
-		// (otherwise VeloC is initialized with MPI_COMM_WORLD at the end of the constructor)
-		if (!m_config.communicator().empty()) {
+		// if on_init event is undefined but the communicator key is defined
+		if (!m_config.on_init_defined() && !m_config.communicator_name().empty()) {   
 			ctx.on_data(
-				[this](const std::string&, Ref ref) {
-					if (m_veloc_initialized || not_in_veloc_comm) return;
-					if (Ref_r r_ref = ref) {
-						MPI_Comm comm = *static_cast<const MPI_Comm*>(r_ref.get());
-						if (comm == MPI_COMM_NULL) {
-							not_in_veloc_comm = true;
-							return;
-						}
-						init(comm, m_config.config());
+				[this, &ctx](const std::string& name, Ref ref) {
+					if (m_veloc_initialized) return;
+					MPI_Comm comm = *(static_cast<const MPI_Comm*>(Ref_r{ref}.get()));
+					if (comm == MPI_COMM_NULL) {
+						not_in_veloc_comm = true; 
 						m_veloc_initialized = true;
-					} else {
-						throw Impl_error{"The MPI communicator can only be written to the plugin"};
+						return;
 					}
+					init(comm, m_config.config_file(ctx));
+					m_veloc_initialized = true;
 				},
-				m_config.communicator()
+				m_config.communicator_name()
 			);
 		}
 
@@ -197,6 +194,24 @@ public:
 
 		for (auto&& event: m_config.events()) {
 			switch (event.second) {
+			case Event_type::INIT: {
+				ctx.on_event(
+					[this, &ctx](const std::string&) {
+						if (m_veloc_initialized) return;
+						PDI::Ref_r ref{m_config.communicator().to_ref(ctx)};
+						if (!ref) throw PDI::Impl_error{"Communicator not available at init event"};
+						MPI_Comm comm = *(static_cast<const MPI_Comm*>(ref.get()));
+						if (comm == MPI_COMM_NULL) {
+							not_in_veloc_comm = true;
+							m_veloc_initialized = true;
+							return;
+						}
+						init(comm, m_config.config_file(ctx));
+						m_veloc_initialized = true;
+					},
+					event.first
+				);
+			} break;
 			case Event_type::CHECKPOINT: {
 				ctx.on_event(
 					[this](const std::string&) {
@@ -338,8 +353,8 @@ public:
 		} // event call backs
 
 		// VeloC is initialized last to avoid the constructor throwing without finalizing VeloC
-		if (m_config.communicator().empty()) {
-			init(MPI_COMM_WORLD, m_config.config());
+		if (m_config.communicator_name().empty()) {
+			init(MPI_COMM_WORLD, m_config.config_file(ctx));
 			m_veloc_initialized = true;
 		}
 	}
@@ -348,7 +363,7 @@ public:
 	{
 		logger().info("{} checkpoints were written", m_cp_counter);
 		logger().info("Closing plugin");
-		if (m_veloc_initialized) {
+		if (m_veloc_initialized && !not_in_veloc_comm) {
 			finalize();
 		}
 	}

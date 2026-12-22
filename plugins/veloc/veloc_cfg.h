@@ -35,6 +35,7 @@
 #include <veloc.h>
 
 enum class Event_type {
+	INIT,
 	RECOVER,
 	CHECKPOINT,
 	STATE_SYNC,
@@ -104,10 +105,16 @@ struct ManagedCheckpointingCfg {
 class Veloc_cfg
 {
 	/// The path of VeloC configuration file
-	std::string m_config_file;
+	PDI::Expression m_config_file;
 
-	// The MPI communicator used to initialize VeloC
-	std::string m_veloc_comm;
+	/// The MPI communicator used to initialize VeloC
+	PDI::Expression m_veloc_comm;
+
+	/// The MPI communicator name 
+	std::string m_veloc_comm_name;
+
+	/// Whether an initialization event is defined
+	bool m_on_init_defined = false;
 
 	/// The subtree defining the behaviour of the plugin
 	PC_tree_t m_tree;
@@ -160,14 +167,28 @@ public:
 	 *
 	 * @return std::string VeloC's configuration file path
 	 */
-	std::string config() { return m_config_file; }
+	std::string config_file(PDI::Context& ctx) const;
 
 	/**
 	 * @brief returns communicator used to initialize VeloC
 	 *
-	 * @return std::string VeloC's communicator
+	 * @return PDI::Expression VeloC's communicator
 	 */
-	std::string communicator() { return m_veloc_comm; }
+	PDI::Expression communicator() const { return m_veloc_comm; }
+
+	/**
+	 * @brief returns communicator name 
+	 *
+	 * @return std::string communicator name 
+	 */
+	std::string communicator_name() const { return m_veloc_comm_name; }
+
+	/**
+	 * @brief returns whether an initialization event was defined
+	 *
+	 * @return bool if the initialization event was defined  
+	 */
+	bool on_init_defined() const { return m_on_init_defined; }
 
 	/**
 	 * @brief returns the common checkpoint label

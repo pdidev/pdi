@@ -39,7 +39,7 @@ plugins:
   mpi:	
   veloc:
     config_file: veloc_config.cfg
-    communicator: comm
+    communicator: $comm
     status: cp_status
     counter: cp_counter
     checkpoint_label: managed_test_sync
