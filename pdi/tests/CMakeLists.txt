@@ -75,6 +75,7 @@ add_executable(PDI_unit_tests
 		PDI_scalar_datatype.cxx
 		PDI_test_parse_types.cxx
 		PDI_tuple_datatype.cxx
+		PDI_unwrap_on_share.cxx
 		plugin_api_version.cxx
 		plugin_store.cxx
 		)

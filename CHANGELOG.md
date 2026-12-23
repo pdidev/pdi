@@ -17,6 +17,7 @@ and this project adheres to
 * The `PDI_COMPUTE_VERSION(MAJOR, MINOR, PATCH)` macro computes a version to
   compare with `PDI_VERSION` or with what `PDI_version` provides, in `#if` as
   well as in code, as per [#934](https://github.com/pdidev/pdi/issues/934)
+* Support for kokkos_view as a datatype [#454](https://github.com/pdidev/pdi/issues/454)
 
 #### Changed
 

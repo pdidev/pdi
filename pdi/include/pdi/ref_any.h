@@ -223,6 +223,15 @@ public:
 	 */
 	Datatype_sptr type() const noexcept;
 
+	/** Tells whether the type of the referenced data asks to be replaced by the content it gives access to
+	 * when shared (see Datatype::unwrap_on_share).
+	 *
+	 * Unlike type(), it does not copy the type: it is on the path of every share.
+	 *
+	 * \return true if the data is a handle that should be replaced by its content when shared
+	 */
+	bool unwrap_on_share() const;
+
 	size_t hash() const noexcept { return std::hash<Referenced_data*>()(get_content(*this).get()); }
 
 }; // class Data_ref_base
@@ -455,7 +464,12 @@ public:
 		return result;
 	}
 
-	/** Create a reference to the pointed content in case the ref type is a reference.
+	/** Create a reference to the content behind this reference, in case the ref type is a
+	 * pointer or a handle (view): any type that supports Datatype::dereference.
+	 *
+	 * Only the pointer (or handle) is read to find the content, this does not require read access
+	 * to the content itself: the sub-reference is made on the same buffer and the access rights
+	 * to it are checked when it is stored in a typed reference.
 	 *
 	 * \return a reference to the dereferenced data
 	 */
@@ -464,19 +478,10 @@ public:
 		if (is_null()) {
 			throw Type_error{"Cannot dereference an empty Ref"};
 		}
-
-		if (auto&& pointer_type = std::dynamic_pointer_cast<const PDI::Pointer_datatype>(type())) {
-			if constexpr (R) {
-				std::pair<void*, Datatype_sptr> subref_info = type()->dereference(m_content->m_data);
-				Ref result;
-				result.link(std::make_shared<Referenced_data>(m_content->m_buffer, subref_info.first, std::move(subref_info.second)));
-				return result;
-			} else {
-				return Ref_r(*this).dereference();
-			}
-		} else {
-			throw Type_error{"Cannot dereference a non pointer_type"};
-		}
+		std::pair<void*, Datatype_sptr> subref_info = type()->dereference(m_content->m_data);
+		Ref result;
+		result.link(std::make_shared<Referenced_data>(m_content->m_buffer, subref_info.first, std::move(subref_info.second)));
+		return result;
 	}
 
 	/** Offers access to the referenced raw data

@@ -103,6 +103,7 @@ The following flags define which features of the distribution to enable or not.
 |`BUILD_FORTRAN`            |`ON`   |Build the Fortran interface.|
 |`BUILD_HDF5_PARALLEL`      |`ON`   |Build the parallel version of the Decl'HDF5 plugin instead of the sequential one.|
 |`BUILD_JSON_PLUGIN`        |`OFF`  |Build the Json plug-in.|
+|`BUILD_KOKKOS_PLUGIN`      |`OFF`  |Build the Kokkos plug-in.|
 |`BUILD_MPI_PLUGIN`         |`ON`   |Build the MPI plug-in.|
 |`BUILD_NETCDF_PARALLEL`    |`ON`   |Build the parallel version of the Decl'NetCDF plugin instead of the sequential one.|
 |`BUILD_TESTING`            |`ON`   |Build the tests.|
@@ -236,3 +237,8 @@ Dependencies of **the MPI plugin**:
 * **a MPI-2 implementation (not provided)** such as
   - [openmpi](https://www.open-mpi.org/) 4.1 or above,
   - [mpich](https://www.mpich.org/) 4.0 or above.
+
+Dependencies of **the Kokkos plugin**:
+
+* the PDI library,
+* the [Kokkos](https://github.com/kokkos/kokkos) library version 5.3.1 or above.

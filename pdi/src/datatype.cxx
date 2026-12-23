@@ -92,4 +92,9 @@ std::pair<void*, Datatype_sptr> Datatype::dereference(void*) const
 	throw Type_error{"unable to dereference {}", debug_string()};
 }
 
+bool Datatype::unwrap_on_share() const
+{
+	return false;
+}
+
 } // namespace PDI
