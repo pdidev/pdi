@@ -353,7 +353,8 @@ public:
 		} // event call backs
 
 		// VeloC is initialized last to avoid the constructor throwing without finalizing VeloC
-		if (m_config.communicator_name().empty()) {
+		if (!m_config.communicator()) {
+			logger().info("Initializing VeloC with MPI_COMM_WORLD");
 			init(MPI_COMM_WORLD, m_config.config_file(ctx));
 			m_veloc_initialized = true;
 		}
