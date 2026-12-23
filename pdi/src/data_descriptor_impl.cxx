@@ -177,7 +177,7 @@ try {
 	// A handle that plugins should not see is replaced by the content it gives access to (see Datatype::unwrap_on_share).
 	// This is zero-copy: the new reference is made on the buffer holding the handle so the handle (and thus
 	// its content) remains alive as long as the content is referenced.
-	while (data_ref && data_ref.type()->unwrap_on_share()) {
+	while (data_ref.unwrap_on_share()) {
 		data_ref = data_ref.dereference();
 	}
 	// metadata must provide read access

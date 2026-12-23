@@ -223,6 +223,15 @@ public:
 	 */
 	Datatype_sptr type() const noexcept;
 
+	/** Tells whether the type of the referenced data asks to be replaced by the content it gives access to
+	 * when shared (see Datatype::unwrap_on_share).
+	 *
+	 * Unlike type(), it does not copy the type: it is on the path of every share.
+	 *
+	 * \return true if the data is a handle that should be replaced by its content when shared
+	 */
+	bool unwrap_on_share() const;
+
 	size_t hash() const noexcept { return std::hash<Referenced_data*>()(get_content(*this).get()); }
 
 }; // class Data_ref_base

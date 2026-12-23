@@ -66,4 +66,10 @@ Datatype_sptr Reference_base::type() const noexcept
 	return m_content->m_type;
 }
 
+bool Reference_base::unwrap_on_share() const
+{
+	if (!m_content || !m_content->m_data) return false;
+	return m_content->m_type->unwrap_on_share();
+}
+
 } // namespace PDI
