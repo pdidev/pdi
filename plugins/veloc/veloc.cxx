@@ -139,22 +139,22 @@ public:
 		, m_partial_counter{0}
 	{
 		// if on_init event is undefined but the communicator key is defined
-		if (!m_config.on_init_defined() && !m_config.communicator_name().empty()) {   
-			ctx.on_data(
-				[this, &ctx](const std::string& name, Ref ref) {
-					if (m_veloc_initialized) return;
-					MPI_Comm comm = *(static_cast<const MPI_Comm*>(Ref_r{ref}.get()));
-					if (comm == MPI_COMM_NULL) {
-						not_in_veloc_comm = true; 
-						m_veloc_initialized = true;
-						return;
-					}
-					init(comm, m_config.config_file(ctx));
-					m_veloc_initialized = true;
-				},
-				m_config.communicator_name()
-			);
-		}
+		// if (!m_config.on_init_defined() && !m_config.communicator_name().empty()) {   
+		// 	ctx.on_data(
+		// 		[this, &ctx](const std::string& name, Ref ref) {
+		// 			if (m_veloc_initialized) return;
+		// 			MPI_Comm comm = *(static_cast<const MPI_Comm*>(Ref_r{ref}.get()));
+		// 			if (comm == MPI_COMM_NULL) {
+		// 				not_in_veloc_comm = true; 
+		// 				m_veloc_initialized = true;
+		// 				return;
+		// 			}
+		// 			init(comm, m_config.config_file(ctx));
+		// 			m_veloc_initialized = true;
+		// 		},
+		// 		m_config.communicator_name()
+		// 	);
+		// }
 
 		for (auto&& desc: m_config.descs()) {
 			if (desc.second == Desc_type::STATUS) {

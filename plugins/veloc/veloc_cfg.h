@@ -110,9 +110,6 @@ class Veloc_cfg
 	/// The MPI communicator used to initialize VeloC
 	PDI::Expression m_veloc_comm;
 
-	/// The MPI communicator name 
-	std::string m_veloc_comm_name;
-
 	/// Whether an initialization event is defined
 	bool m_on_init_defined = false;
 
@@ -175,13 +172,6 @@ public:
 	 * @return PDI::Expression VeloC's communicator
 	 */
 	PDI::Expression communicator() const { return m_veloc_comm; }
-
-	/**
-	 * @brief returns communicator name 
-	 *
-	 * @return std::string communicator name 
-	 */
-	std::string communicator_name() const { return m_veloc_comm_name; }
 
 	/**
 	 * @brief returns whether an initialization event was defined

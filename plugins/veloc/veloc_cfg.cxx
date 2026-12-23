@@ -256,11 +256,6 @@ Veloc_cfg::Veloc_cfg(Context& ctx, Logger& logger, PC_tree_t tree)
 			m_cp_label = to_string(value);
 		} else if (key == "communicator") {
 			m_veloc_comm = to_string(value);        
-			std::string raw = to_string(value);
-			if (!raw.empty() && raw[0] == '$') raw = raw.substr(1); // remove $ 
-			if (!raw.empty() && raw[0] == '{') raw = raw.substr(1, raw.size() - 2);  // remove {}
-			auto pos = raw.find_first_of(".["); 
-			m_veloc_comm_name = (pos != std::string::npos) ? raw.substr(0, pos) : raw; // "comm.field" -> "comm"
 		} else if(key=="init_on"){
 			m_on_init_defined = true; 
 			load_events(m_events, value, Event_type::INIT);
@@ -391,6 +386,10 @@ std::string Veloc_cfg::config_file(Context& ctx) const
 void Veloc_cfg::check_conformity(Logger& logger, bool status_key_defined)
 {
 	// --- mandatory fields ---
+
+	if (m_on_init_defined != static_cast<bool>(m_veloc_comm)){
+		throw Spectree_error{m_tree, "both the initialization event and the communicator need to be defined"};
+	}
 
 	if (!m_config_file) {
 		throw Spectree_error{m_tree, "the path to VeloC configuration file is undefined"};

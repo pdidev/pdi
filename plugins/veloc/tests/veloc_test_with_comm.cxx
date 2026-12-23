@@ -39,7 +39,8 @@ plugins:
   mpi:	
   veloc:
     config_file: veloc_config.cfg
-    communicator: $comm
+    communicator: ${comm}
+    init_on: init 
     status: cp_status
     counter: cp_counter
     checkpoint_label: managed_test_sync
@@ -70,7 +71,7 @@ int main(int argc, char* argv[])
 	PC_tree_t conf = PC_parse_string(CONF_YAML);
 	PDI_init(conf);
 
-	PDI_expose("comm", &comm, PDI_OUT);
+	PDI_multi_expose("init","comm", &comm, PDI_OUT, NULL);
 
 	int cp_counter;
 	int cp_status;
